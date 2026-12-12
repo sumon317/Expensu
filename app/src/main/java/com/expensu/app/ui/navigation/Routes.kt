@@ -1,18 +1,16 @@
 package com.expensu.app.ui.navigation
 
 object Routes {
-    const val DASHBOARD = "dashboard"
-    const val ADD = "add"
-    /** Edit route: add?transactionId=<id>. Absent/null => create mode. */
-    const val ADD_WITH_ID = "add?transactionId={transactionId}"
-    const val HISTORY = "history"
-    const val SETTINGS = "settings"
-    // ---- P3 routes (additive; existing routes untouched) ----
-    const val DEBTS = "debts"
-    const val REPORTS = "reports"
-    // ---- P2 routes (additive; existing routes untouched) ----
-    const val BUDGETS = "budgets"
-    const val RECURRINGS = "recurrings"
+    const val TODAY = "today"
+    const val GROUPS = "groups"
+    const val INSIGHTS = "insights"
+    const val VAULT = "vault"
 
-    fun addEdit(transactionId: Long): String = "add?transactionId=$transactionId"
+    const val ADD = "add"
+    const val EDIT = "edit?transactionId={transactionId}"
+    const val GROUP_DETAIL = "group/{groupId}"
+    const val RECURRING = "recurring"
+
+    fun edit(id: Long) = "edit?transactionId=$id"
+    fun groupDetail(groupId: Long) = "group/$groupId"
 }

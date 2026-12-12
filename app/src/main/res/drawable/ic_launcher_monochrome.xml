@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Monochrome (themed icon) layer for Android 13+. The system tints this
+    silhouette, so it must be a single flat shape — the wallet glyph without
+    the brand colour.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#000000"
+        android:fillType="evenOdd"
+        android:pathData="M37,37 L71,37 A9,9 0 0 1 80,46 L80,62 A9,9 0 0 1 71,71 L37,71 A9,9 0 0 1 28,62 L28,46 A9,9 0 0 1 37,37 Z M67,54 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 Z" />
+</vector>

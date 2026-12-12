@@ -3,27 +3,32 @@ package com.expensu.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Column
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Wallet
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoGraph
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -32,50 +37,37 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.expensu.app.ui.add.AddTransactionScreen
-import com.expensu.app.ui.budget.BudgetScreen
 import com.expensu.app.ui.dashboard.DashboardScreen
-import com.expensu.app.ui.debts.DebtsScreen
-import com.expensu.app.ui.history.HistoryScreen
+import com.expensu.app.ui.groups.GroupDetailScreen
+import com.expensu.app.ui.groups.GroupsScreen
+import com.expensu.app.ui.insights.InsightsScreen
 import com.expensu.app.ui.navigation.Routes
 import com.expensu.app.ui.recurring.RecurringScreen
-import com.expensu.app.ui.reports.ReportsScreen
 import com.expensu.app.ui.settings.SettingsScreen
 import com.expensu.app.ui.theme.ExpensuTheme
 import dagger.hilt.android.AndroidEntryPoint
 
-@AndroidEntryPoint
-class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContent {
-            ExpensuTheme {
-                ExpensuNavHost()
-            }
-        }
-    }
-}
+private data class BottomNavDest(
+    val route: String,
+    val label: String,
+    val icon: ImageVector
+)
 
-private data class BottomItem(val route: String, val label: String, val icon: @Composable () -> Unit)
+private val TOP_DESTINATIONS = listOf(
+    BottomNavDest(Routes.TODAY, "Today", Icons.Rounded.Home),
+    BottomNavDest(Routes.GROUPS, "Groups", Icons.Rounded.Group),
+    BottomNavDest(Routes.INSIGHTS, "Insights", Icons.Rounded.AutoGraph),
+    BottomNavDest(Routes.VAULT, "Vault", Icons.Rounded.Tune)
+)
 
 @Composable
 fun ExpensuNavHost() {
     val navController = rememberNavController()
-    val primaryItems = listOf(
-        BottomItem(Routes.DASHBOARD, "Home") { Icon(Icons.Filled.Home, null) },
-        BottomItem(Routes.HISTORY, "History") { Icon(Icons.Filled.DateRange, null) },
-        BottomItem(Routes.ADD, "Add") { Icon(Icons.Filled.Add, null) },
-        BottomItem(Routes.BUDGETS, "Budgets") { Icon(Icons.Filled.Wallet, null) },
-    )
-    // Overflow destinations reachable via "More" menu + TopBar parity.
-    val moreRoutes = listOf(
-        Routes.RECURRINGS to "Recurrings",
-        Routes.DEBTS to "Debts",
-        Routes.REPORTS to "Reports",
-        Routes.SETTINGS to "Settings",
-    )
-    var showMore by remember { mutableStateOf(false) }
+    val backStack by navController.currentBackStackEntryAsState()
+    val currentRoute = backStack?.destination?.route
+    val showBottomBar = currentRoute in setOf(Routes.TODAY, Routes.GROUPS, Routes.INSIGHTS, Routes.VAULT)
 
-    fun navigate(route: String) {
+    fun switchTab(route: String) {
         navController.navigate(route) {
             popUpTo(navController.graph.findStartDestination().id) {
                 saveState = true
@@ -87,82 +79,107 @@ fun ExpensuNavHost() {
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
-                val backStack by navController.currentBackStackEntryAsState()
-                val current = backStack?.destination?.route
-                primaryItems.forEach { item ->
-                    val selected = current == item.route ||
-                        (item.route == Routes.ADD && current?.startsWith("add") == true)
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = { navigate(item.route) },
-                        icon = item.icon,
-                        label = { Text(item.label) }
+            if (showBottomBar) {
+                NavigationBar {
+                    TOP_DESTINATIONS.forEach { dest ->
+                        NavigationBarItem(
+                            selected = currentRoute == dest.route,
+                            onClick = { switchTab(dest.route) },
+                            icon = { Icon(dest.icon, contentDescription = dest.label) },
+                            label = { Text(dest.label) }
+                        )
+                    }
+                }
+            }
+        },
+        floatingActionButton = {
+            if (currentRoute == Routes.TODAY) {
+                FloatingActionButton(
+                    onClick = { navController.navigate(Routes.ADD) },
+                    shape = CircleShape,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = "Add transaction")
+                }
+            }
+        }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = if (showBottomBar) innerPadding.calculateBottomPadding() else innerPadding.calculateBottomPadding())
+        ) {
+            NavHost(navController = navController, startDestination = Routes.TODAY) {
+                composable(Routes.TODAY) {
+                    DashboardScreen(
+                        onAddClick = { navController.navigate(Routes.ADD) },
+                        onEditClick = { id -> navController.navigate(Routes.edit(id)) },
+                        onOpenRecurring = { navController.navigate(Routes.RECURRING) },
+                        onOpenGroups = { switchTab(Routes.GROUPS) }
                     )
                 }
-                val moreSelected = moreRoutes.any { (route, _) -> current == route }
-                NavigationBarItem(
-                    selected = moreSelected,
-                    onClick = { showMore = true },
-                    icon = { Icon(Icons.Filled.MoreHoriz, null) },
-                    label = { Text("More") }
-                )
-            }
-        }
-    ) { padding ->
-        if (showMore) {
-            AlertDialog(
-                onDismissRequest = { showMore = false },
-                title = { Text("More") },
-                text = {
-                    Column {
-                        moreRoutes.forEach { (route, label) ->
-                            TextButton(
-                                onClick = {
-                                    showMore = false
-                                    navigate(route)
-                                }
-                            ) { Text(label) }
-                        }
-                    }
-                },
-                confirmButton = {},
-                dismissButton = {
-                    TextButton(onClick = { showMore = false }) { Text("Close") }
+                composable(Routes.GROUPS) {
+                    GroupsScreen(
+                        onOpenGroup = { gid -> navController.navigate(Routes.groupDetail(gid)) }
+                    )
                 }
-            )
+                composable(Routes.INSIGHTS) {
+                    InsightsScreen()
+                }
+                composable(Routes.VAULT) {
+                    SettingsScreen(
+                        onOpenRecurring = { navController.navigate(Routes.RECURRING) }
+                    )
+                }
+                composable(Routes.ADD) {
+                    AddTransactionScreen(onNavigateBack = { navController.popBackStack() })
+                }
+                composable(
+                    route = Routes.EDIT,
+                    arguments = listOf(navArgument("transactionId") { type = NavType.LongType })
+                ) {
+                    AddTransactionScreen(onNavigateBack = { navController.popBackStack() })
+                }
+                composable(
+                    route = Routes.GROUP_DETAIL,
+                    arguments = listOf(navArgument("groupId") { type = NavType.LongType })
+                ) { entry ->
+                    val gid = entry.arguments?.getLong("groupId") ?: 0L
+                    GroupDetailScreen(
+                        groupId = gid,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(Routes.RECURRING) {
+                    RecurringScreen(onBack = { navController.popBackStack() })
+                }
+            }
         }
-        NavHost(
-            navController = navController,
-            startDestination = Routes.DASHBOARD,
-            modifier = Modifier.padding(padding)
-        ) {
-            composable(Routes.DASHBOARD) { DashboardScreen() }
-            // Create mode.
-            composable(Routes.ADD) {
-                AddTransactionScreen(onNavigateBack = { navController.popBackStack() })
-            }
-            // Edit mode: add?transactionId=<id>.
-            composable(
-                route = Routes.ADD_WITH_ID,
-                arguments = listOf(
-                    navArgument("transactionId") {
-                        type = NavType.StringType
-                        nullable = true
-                        defaultValue = null
-                    }
-                )
+    }
+}
+
+@AndroidEntryPoint
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val mainViewModel: MainViewModel = hiltViewModel()
+            val settings by mainViewModel.settings.collectAsStateWithLifecycle()
+
+            ExpensuTheme(
+                palette = settings.themePalette,
+                themeMode = settings.themeMode
             ) {
-                AddTransactionScreen(onNavigateBack = { navController.popBackStack() })
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.surface
+                ) {
+                    ExpensuNavHost()
+                }
             }
-            composable(Routes.HISTORY) {
-                HistoryScreen(onEdit = { id -> navController.navigate(Routes.addEdit(id)) })
-            }
-            composable(Routes.BUDGETS) { BudgetScreen() }
-            composable(Routes.RECURRINGS) { RecurringScreen() }
-            composable(Routes.DEBTS) { DebtsScreen() }
-            composable(Routes.REPORTS) { ReportsScreen() }
-            composable(Routes.SETTINGS) { SettingsScreen() }
         }
     }
 }

@@ -11,11 +11,20 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TransactionDao {
-    @Query("SELECT * FROM transactions ORDER BY date DESC")
+    @Query("SELECT * FROM transactions ORDER BY date DESC, id DESC")
     fun observeAll(): Flow<List<TransactionEntity>>
+
+    @Query("SELECT * FROM transactions WHERE date >= :start AND date < :end ORDER BY date DESC, id DESC")
+    fun observeBetween(start: Long, end: Long): Flow<List<TransactionEntity>>
+
+    @Query("SELECT * FROM transactions ORDER BY date DESC, id DESC")
+    suspend fun getAllOnce(): List<TransactionEntity>
 
     @Query("SELECT * FROM transactions WHERE id = :id")
     suspend fun getById(id: Long): TransactionEntity?
+
+    @Query("SELECT * FROM transactions WHERE linkedGroupExpenseId = :groupExpenseId LIMIT 1")
+    suspend fun getByLinkedGroupExpenseId(groupExpenseId: Long): TransactionEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(tx: TransactionEntity): Long
@@ -29,29 +38,9 @@ interface TransactionDao {
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun deleteById(id: Long)
 
-    @Query("SELECT * FROM transactions WHERE date >= :start AND date < :end ORDER BY date DESC")
-    fun observeByMonth(start: Long, end: Long): Flow<List<TransactionEntity>>
+    @Query("DELETE FROM transactions WHERE linkedGroupExpenseId = :groupExpenseId")
+    suspend fun deleteByLinkedGroupExpenseId(groupExpenseId: Long)
 
-    // ---- P3 reporting / export aggregates (additive only) ----
-
-    @Query("SELECT * FROM transactions WHERE date >= :from AND date < :to ORDER BY date DESC")
-    suspend fun getInRange(from: Long, to: Long): List<TransactionEntity>
-
-    @Query("SELECT * FROM transactions ORDER BY date DESC")
-    suspend fun getAllOnce(): List<TransactionEntity>
-
-    @Query("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE type = :type AND date >= :from AND date < :to")
-    suspend fun sumByTypeInRange(type: String, from: Long, to: Long): Double
-
-    @Query("SELECT categoryId AS categoryId, COALESCE(SUM(amount), 0) AS total FROM transactions WHERE type = 'expense' AND date >= :from AND date < :to GROUP BY categoryId")
-    suspend fun sumExpenseByCategoryInRange(from: Long, to: Long): List<CategoryTotal>
-
-    @Query("SELECT categoryId AS categoryId, COALESCE(SUM(amount), 0) AS total FROM transactions WHERE type = :type AND date >= :from AND date < :to GROUP BY categoryId")
-    suspend fun sumByCategoryInRange(type: String, from: Long, to: Long): List<CategoryTotal>
+    @Query("DELETE FROM transactions")
+    suspend fun deleteAll()
 }
-
-/** Room POJO for GROUP BY categoryId totals. */
-data class CategoryTotal(
-    val categoryId: Long?,
-    val total: Double
-)

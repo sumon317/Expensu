@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Splash icon: the brand-blue wallet badge on its own rounded plate.
+
+    It carries its own background so it stays visible on both the light
+    (#FDF8F2) and the dark (#121418) splash backgrounds.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#1E4DB7"
+        android:pathData="M34,18 L74,18 A16,16 0 0 1 90,34 L90,74 A16,16 0 0 1 74,90 L34,90 A16,16 0 0 1 18,74 L18,34 A16,16 0 0 1 34,18 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M43.46,43.46 L64.54,43.46 A5.58,5.58 0 0 1 70.12,49.04 L70.12,58.96 A5.58,5.58 0 0 1 64.54,64.54 L43.46,64.54 A5.58,5.58 0 0 1 37.88,58.96 L37.88,49.04 A5.58,5.58 0 0 1 43.46,43.46 Z M62.06,54 m-3.72,0 a3.72,3.72 0 1,0 7.44,0 a3.72,3.72 0 1,0 -7.44,0 Z" />
+</vector>

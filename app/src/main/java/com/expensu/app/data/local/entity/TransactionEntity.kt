@@ -1,20 +1,33 @@
 package com.expensu.app.data.local.entity
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
- * Core transaction. type in {expense, income, transfer}.
- * amount always positive; sign derived from type.
- * date = epoch millis. categoryId nullable (e.g. transfers).
+ * Personal ledger transaction.
+ * type in {"expense", "income"}. amount is always positive.
  */
-@Entity(tableName = "transactions")
+@Entity(
+    tableName = "transactions",
+    indices = [
+        Index("date"),
+        Index("category"),
+        Index("creditCardId"),
+        Index("linkedGroupExpenseId")
+    ]
+)
 data class TransactionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val type: String,
     val amount: Double,
     val date: Long,
-    val categoryId: Long? = null,
+    val category: String = "General",
     val note: String = "",
-    val paymentMethod: String = ""
+    val place: String = "",
+    val paymentMethod: String = "UPI",
+    val attachmentUri: String = "",
+    val creditCardId: Long? = null,
+    val recurringId: Long? = null,
+    val linkedGroupExpenseId: Long? = null
 )

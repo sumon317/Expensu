@@ -1,5 +1,25 @@
 <resources>
-    <style name="Theme.Expensu" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@android:color/white</item>
+    <!--
+        The launcher activity theme: the splash screen.
+
+        The platform (API 31+) / the compat library (< 31) draws this before
+        the first Compose frame; installSplashScreen() switches to
+        Theme.Expensu.Main afterwards.
+    -->
+    <style name="Theme.Expensu" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_icon</item>
+        <item name="postSplashScreenTheme">@style/Theme.Expensu.Main</item>
+    </style>
+
+    <!--
+        The app theme (applied after the splash screen). The window background
+        is a colour resource instead of a hard-coded white so that the dark
+        variant in values-night/themes.xml can be used — a hard-coded
+        @android:color/white caused a white flash on every dark-mode launch.
+    -->
+    <style name="Theme.Expensu.Main" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/app_background</item>
+        <item name="android:colorBackground">@color/app_background</item>
     </style>
 </resources>

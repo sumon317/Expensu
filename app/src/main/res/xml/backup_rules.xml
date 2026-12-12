@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Privacy-first policy (API <= 30 auto-backup): the Room database
+    (databases/expensu.db + WAL sidecars) and the DataStore preferences file
+    are EXCLUDED from cloud backup. Users own their data via the in-app SAF
+    backup/restore and CSV export instead.
+-->
+<full-backup-content>
+    <exclude domain="database" path="expensu.db" />
+    <exclude domain="database" path="expensu.db-wal" />
+    <exclude domain="database" path="expensu.db-shm" />
+    <exclude domain="file" path="datastore/settings.preferences_pb" />
+</full-backup-content>

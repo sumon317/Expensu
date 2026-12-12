@@ -1,3 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Expensu launcher foreground: a stylised wallet with a clasp.
+
+    The glyph is drawn inside the 66dp adaptive-icon safe zone (the outer
+    18dp on every side may be cropped by the device mask). It is white so it
+    reads on the brand-blue icon background; the monochrome variant uses the
+    same silhouette.
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -5,5 +14,6 @@
     android:viewportHeight="108">
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M54,36c-9.94,0 -18,8.06 -18,18s8.06,18 18,18 18,-8.06 18,-18 -8.06,-18 -18,-18zM54,66l-7,-7h4.5V51h5v8H61z" />
+        android:fillType="evenOdd"
+        android:pathData="M37,37 L71,37 A9,9 0 0 1 80,46 L80,62 A9,9 0 0 1 71,71 L37,71 A9,9 0 0 1 28,62 L28,46 A9,9 0 0 1 37,37 Z M67,54 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 Z" />
 </vector>

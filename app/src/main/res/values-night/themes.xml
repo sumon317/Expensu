@@ -1,0 +1,21 @@
+<resources>
+    <!--
+        Dark variant of the app + splash themes.
+
+        The window/splash background is the dark app surface (#121418, the
+        "Trust Blue" dark surface) so the launch does not flash white before
+        the Compose theme paints. The colour resources themselves are
+        night-qualified in values-night/colors.xml, so the light and the dark
+        launch backgrounds can never drift apart.
+    -->
+    <style name="Theme.Expensu" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_icon</item>
+        <item name="postSplashScreenTheme">@style/Theme.Expensu.Main</item>
+    </style>
+
+    <style name="Theme.Expensu.Main" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/app_background</item>
+        <item name="android:colorBackground">@color/app_background</item>
+    </style>
+</resources>

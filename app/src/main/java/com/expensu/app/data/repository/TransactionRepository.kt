@@ -6,15 +6,14 @@ import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Thin repository over TransactionDao. */
 @Singleton
 class TransactionRepository @Inject constructor(
     private val dao: TransactionDao
 ) {
     fun observeAll(): Flow<List<TransactionEntity>> = dao.observeAll()
 
-    fun observeByMonth(start: Long, endExclusive: Long): Flow<List<TransactionEntity>> =
-        dao.observeByMonth(start, endExclusive)
+    fun observeBetween(start: Long, end: Long): Flow<List<TransactionEntity>> =
+        dao.observeBetween(start, end)
 
     suspend fun getById(id: Long): TransactionEntity? = dao.getById(id)
 

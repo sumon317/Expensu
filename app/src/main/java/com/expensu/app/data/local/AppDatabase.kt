@@ -2,36 +2,34 @@ package com.expensu.app.data.local
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
-import com.expensu.app.data.local.dao.BudgetDao
-import com.expensu.app.data.local.dao.CategoryDao
-import com.expensu.app.data.local.dao.DebtDao
-import com.expensu.app.data.local.dao.DebtPaymentDao
-import com.expensu.app.data.local.dao.RecurringDao
+import com.expensu.app.data.local.dao.BudgetPeriodDao
+import com.expensu.app.data.local.dao.RecurringBillDao
+import com.expensu.app.data.local.dao.SplitGroupDao
 import com.expensu.app.data.local.dao.TransactionDao
-import com.expensu.app.data.local.entity.BudgetEntity
-import com.expensu.app.data.local.entity.CategoryEntity
-import com.expensu.app.data.local.entity.DebtEntity
-import com.expensu.app.data.local.entity.DebtPaymentEntity
-import com.expensu.app.data.local.entity.RecurringEntity
+import com.expensu.app.data.local.entity.BudgetPeriodEntity
+import com.expensu.app.data.local.entity.GroupExpenseEntity
+import com.expensu.app.data.local.entity.GroupExpenseSplitEntity
+import com.expensu.app.data.local.entity.GroupMemberEntity
+import com.expensu.app.data.local.entity.RecurringBillEntity
+import com.expensu.app.data.local.entity.SplitGroupEntity
 import com.expensu.app.data.local.entity.TransactionEntity
 
 @Database(
     entities = [
         TransactionEntity::class,
-        CategoryEntity::class,
-        BudgetEntity::class,
-        RecurringEntity::class,
-        DebtEntity::class,
-        DebtPaymentEntity::class
+        BudgetPeriodEntity::class,
+        RecurringBillEntity::class,
+        SplitGroupEntity::class,
+        GroupMemberEntity::class,
+        GroupExpenseEntity::class,
+        GroupExpenseSplitEntity::class
     ],
-    version = 1,
-    exportSchema = false
+    version = 4,
+    exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
-    abstract fun categoryDao(): CategoryDao
-    abstract fun budgetDao(): BudgetDao
-    abstract fun recurringDao(): RecurringDao
-    abstract fun debtDao(): DebtDao
-    abstract fun debtPaymentDao(): DebtPaymentDao
+    abstract fun budgetPeriodDao(): BudgetPeriodDao
+    abstract fun recurringBillDao(): RecurringBillDao
+    abstract fun splitGroupDao(): SplitGroupDao
 }
