@@ -68,6 +68,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expensu.app.ui.components.CalculatorKeypad
 import com.expensu.app.ui.components.CategoryAvatar
+import com.expensu.app.ui.components.PaymentMethodIcon
+import com.expensu.app.ui.components.ReceiptDialog
 import com.expensu.app.ui.theme.expenseColor
 import com.expensu.app.ui.theme.incomeColor
 import com.expensu.app.util.CategoryCatalog
@@ -89,12 +91,14 @@ fun AddTransactionScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val creditCards by viewModel.creditCards.collectAsStateWithLifecycle()
+    val accounts by viewModel.accounts.collectAsStateWithLifecycle()
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
     val haptics = LocalHapticFeedback.current
 
     var showDatePicker by remember { mutableStateOf(false) }
     var showOperators by remember { mutableStateOf(true) }
+    var showReceipt by remember { mutableStateOf(false) }
 
     val voiceLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -321,8 +325,41 @@ fun AddTransactionScreen(
                             selected = state.paymentMethod == method,
                             onClick = { viewModel.onPaymentMethodChange(method) },
                             label = { Text(method) },
+                            leadingIcon = {
+                                PaymentMethodIcon(
+                                    method = method,
+                                    currencyCode = state.currencyCode
+                                )
+                            },
                             shape = CircleShape
                         )
+                    }
+                }
+
+                if (accounts.isNotEmpty()) {
+                    Text(
+                        text = "Account",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(accounts) { account ->
+                            val selected = state.accountId == account.id
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    viewModel.onAccountSelected(if (selected) null else account)
+                                },
+                                label = { Text(account.name) },
+                                leadingIcon = {
+                                    PaymentMethodIcon(
+                                        method = account.type,
+                                        currencyCode = state.currencyCode
+                                    )
+                                },
+                                shape = CircleShape
+                            )
+                        }
                     }
                 }
 
@@ -381,6 +418,9 @@ fun AddTransactionScreen(
                         shape = CircleShape
                     )
                     if (state.attachmentUri.isNotBlank()) {
+                        TextButton(onClick = { showReceipt = true }) {
+                            Text("View")
+                        }
                         TextButton(onClick = { viewModel.onAttachmentPicked("") }) {
                             Text("Remove")
                         }
@@ -414,6 +454,13 @@ fun AddTransactionScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(16.dp)
+        )
+    }
+
+    if (showReceipt && state.attachmentUri.isNotBlank()) {
+        ReceiptDialog(
+            uriString = state.attachmentUri,
+            onDismiss = { showReceipt = false }
         )
     }
 

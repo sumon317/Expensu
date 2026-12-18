@@ -26,4 +26,8 @@ class TransactionRepository @Inject constructor(
     suspend fun delete(tx: TransactionEntity) = dao.delete(tx)
 
     suspend fun deleteById(id: Long) = dao.deleteById(id)
+
+    suspend fun deleteByRecurringId(recurringId: Long) = dao.deleteByRecurringId(recurringId)
+
+    suspend fun clearAccountLink(accountId: Long) = dao.clearAccountLink(accountId)
 }

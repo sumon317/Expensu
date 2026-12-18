@@ -3,8 +3,10 @@ package com.expensu.app.ui.add
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.expensu.app.data.local.entity.AccountEntity
 import com.expensu.app.data.local.entity.RecurringBillEntity
 import com.expensu.app.data.local.entity.TransactionEntity
+import com.expensu.app.data.repository.AccountRepository
 import com.expensu.app.data.repository.RecurringRepository
 import com.expensu.app.data.repository.SettingsRepository
 import com.expensu.app.data.repository.TransactionRepository
@@ -33,6 +35,7 @@ data class AddTransactionUiState(
     val note: String = "",
     val place: String = "",
     val paymentMethod: String = "UPI",
+    val accountId: Long? = null,
     val attachmentUri: String = "",
     val creditCardId: Long? = null,
     val quickPhrase: String = "",
@@ -48,6 +51,7 @@ class AddTransactionViewModel @Inject constructor(
     private val transactions: TransactionRepository,
     recurringRepo: RecurringRepository,
     settingsRepo: SettingsRepository,
+    accountRepo: AccountRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -63,6 +67,9 @@ class AddTransactionViewModel @Inject constructor(
 
     val creditCards: StateFlow<List<RecurringBillEntity>> = recurringRepo.observeAll()
         .map { list -> list.filter { it.kind == "credit_card" && it.isActive } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val accounts: StateFlow<List<AccountEntity>> = accountRepo.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _saved = MutableStateFlow(false)
@@ -98,6 +105,7 @@ class AddTransactionViewModel @Inject constructor(
                                 note = tx.note,
                                 place = tx.place,
                                 paymentMethod = tx.paymentMethod,
+                                accountId = tx.accountId,
                                 attachmentUri = tx.attachmentUri,
                                 creditCardId = tx.creditCardId,
                                 isLoading = false
@@ -221,10 +229,26 @@ class AddTransactionViewModel @Inject constructor(
 
     fun onPaymentMethodChange(method: String) {
         _uiState.update { state ->
+            val selectedAccount = accounts.value.firstOrNull { it.id == state.accountId }
             state.copy(
                 paymentMethod = method,
+                accountId = if (selectedAccount?.type == method) state.accountId else null,
                 creditCardId = if (method == "Card") state.creditCardId else null
             )
+        }
+    }
+
+    fun onAccountSelected(account: AccountEntity?) {
+        _uiState.update { state ->
+            if (account == null) {
+                state.copy(accountId = null)
+            } else {
+                state.copy(
+                    accountId = account.id,
+                    paymentMethod = account.type,
+                    creditCardId = if (account.type == "Card") state.creditCardId else null
+                )
+            }
         }
     }
 
@@ -269,6 +293,7 @@ class AddTransactionViewModel @Inject constructor(
                     note = state.note.trim(),
                     place = state.place.trim(),
                     paymentMethod = state.paymentMethod,
+                    accountId = state.accountId,
                     attachmentUri = state.attachmentUri,
                     creditCardId = if (state.paymentMethod == "Card") state.creditCardId else null
                 )

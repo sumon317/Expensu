@@ -30,9 +30,10 @@ class BackupHelper @Inject constructor(
         val members = db.splitGroupDao().getAllMembersOnce()
         val groupExpenses = db.splitGroupDao().getAllExpensesOnce()
         val splits = db.splitGroupDao().getAllSplitsOnce()
+        val accounts = db.accountDao().getAllOnce()
 
         val root = JSONObject().apply {
-            put("schemaVersion", 4)
+            put("schemaVersion", 5)
             put("exportedAt", System.currentTimeMillis())
 
             put("transactions", JSONArray().apply {
@@ -46,6 +47,8 @@ class BackupHelper @Inject constructor(
                         put("note", t.note)
                         put("place", t.place)
                         put("paymentMethod", t.paymentMethod)
+                        put("attachmentUri", t.attachmentUri)
+                        put("accountId", t.accountId ?: JSONObject.NULL)
                         put("creditCardId", t.creditCardId ?: JSONObject.NULL)
                         put("recurringId", t.recurringId ?: JSONObject.NULL)
                         put("linkedGroupExpenseId", t.linkedGroupExpenseId ?: JSONObject.NULL)
@@ -132,6 +135,7 @@ class BackupHelper @Inject constructor(
                         put("date", e.date)
                         put("place", e.place)
                         put("note", e.note)
+                        put("attachmentUri", e.attachmentUri)
                         put("isSettlement", e.isSettlement)
                         put("splitMode", e.splitMode)
                         put("mirrorToPersonal", e.mirrorToPersonal)
@@ -150,6 +154,20 @@ class BackupHelper @Inject constructor(
                     })
                 }
             })
+
+            put("accounts", JSONArray().apply {
+                accounts.forEach { a ->
+                    put(JSONObject().apply {
+                        put("id", a.id)
+                        put("name", a.name)
+                        put("type", a.type)
+                        put("openingBalance", a.openingBalance)
+                        put("colorIndex", a.colorIndex)
+                        put("isArchived", a.isArchived)
+                        put("createdAt", a.createdAt)
+                    })
+                }
+            })
         }
         return root.toString(2)
     }
@@ -162,6 +180,25 @@ class BackupHelper @Inject constructor(
             db.budgetPeriodDao().deleteAll()
             db.recurringBillDao().deleteAll()
             db.splitGroupDao().deleteAllGroups()
+            db.accountDao().deleteAll()
+
+            root.optJSONArray("accounts")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    db.accountDao().upsert(
+                        com.expensu.app.data.local.entity.AccountEntity(
+                            id = o.optLong("id", 0),
+                            name = o.getString("name"),
+                            type = o.optString("type", "Cash"),
+                            openingBalance = o.optDouble("openingBalance", 0.0),
+                            colorIndex = o.optInt("colorIndex", 0),
+                            isArchived = o.optBoolean("isArchived", false),
+                            createdAt = o.optLong("createdAt", System.currentTimeMillis())
+                        )
+                    )
+                    count++
+                }
+            }
 
             root.optJSONArray("budgetPeriods")?.let { arr ->
                 for (i in 0 until arr.length()) {
@@ -259,6 +296,7 @@ class BackupHelper @Inject constructor(
                             date = o.getLong("date"),
                             place = o.optString("place", ""),
                             note = o.optString("note", ""),
+                            attachmentUri = o.optString("attachmentUri", ""),
                             isSettlement = o.optBoolean("isSettlement", false),
                             splitMode = o.optString("splitMode", "equal"),
                             mirrorToPersonal = o.optBoolean("mirrorToPersonal", false)
@@ -296,6 +334,8 @@ class BackupHelper @Inject constructor(
                             note = o.optString("note", ""),
                             place = o.optString("place", ""),
                             paymentMethod = o.optString("paymentMethod", "UPI"),
+                            attachmentUri = o.optString("attachmentUri", ""),
+                            accountId = if (o.isNull("accountId")) null else o.optLong("accountId").takeIf { it > 0 },
                             creditCardId = if (o.isNull("creditCardId")) null else o.getLong("creditCardId"),
                             recurringId = if (o.isNull("recurringId")) null else o.getLong("recurringId"),
                             linkedGroupExpenseId = if (o.isNull("linkedGroupExpenseId")) null else o.getLong("linkedGroupExpenseId")

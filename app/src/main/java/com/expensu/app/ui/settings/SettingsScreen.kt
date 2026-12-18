@@ -1,5 +1,8 @@
 package com.expensu.app.ui.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -21,17 +24,26 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccessTime
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
@@ -39,8 +51,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,12 +67,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.expensu.app.data.local.entity.AccountEntity
+import com.expensu.app.ui.components.PaymentMethodIcon
 import com.expensu.app.ui.theme.AppThemePalette
+import com.expensu.app.ui.theme.ExpensuChartColors
 import com.expensu.app.ui.theme.ThemeMode
 import com.expensu.app.util.CurrencyFormatter
+import com.expensu.app.util.MoneyParser
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,11 +88,22 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val accounts by viewModel.accounts.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
     val context = LocalContext.current
 
     var nameInput by remember(settings.userName) { mutableStateOf(settings.userName) }
+    var showAccountSheet by remember { mutableStateOf(false) }
+    var editingAccount by remember { mutableStateOf<AccountRow?>(null) }
+    var showTimePicker by remember { mutableStateOf(false) }
+    var showRemoveDemoConfirm by remember { mutableStateOf(false) }
+
+    val notifPermission = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        viewModel.setDailyReminderEnabled(granted)
+    }
 
     val csvExporter = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv")
@@ -152,6 +185,100 @@ fun SettingsScreen(
                     }
                 }
 
+                // Accounts
+                item(key = "accounts") {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Accounts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                TextButton(onClick = {
+                                    editingAccount = null
+                                    showAccountSheet = true
+                                }) {
+                                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Add")
+                                }
+                            }
+
+                            if (accounts.isEmpty()) {
+                                Text(
+                                    text = "Track bank, cash, card, UPI and wallet balances in one place.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                accounts.forEach { row ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .clickable {
+                                                editingAccount = row
+                                                showAccountSheet = true
+                                            }
+                                            .padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    ExpensuChartColors[row.account.colorIndex % ExpensuChartColors.size]
+                                                        .copy(alpha = 0.16f)
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            PaymentMethodIcon(
+                                                method = row.account.type,
+                                                currencyCode = settings.currencyCode,
+                                                tint = ExpensuChartColors[row.account.colorIndex % ExpensuChartColors.size]
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(row.account.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                            Text(
+                                                row.account.type,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Text(
+                                            CurrencyFormatter.format(row.balance, settings.currencyCode),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        IconButton(
+                                            onClick = { viewModel.deleteAccount(row.account.id) },
+                                            modifier = Modifier.size(30.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Rounded.DeleteOutline,
+                                                contentDescription = "Delete account",
+                                                modifier = Modifier.size(16.dp),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Expressive Theme Gallery
                 item(key = "theme_section") {
                     Surface(
@@ -221,7 +348,7 @@ fun SettingsScreen(
                     }
                 }
 
-                // Currency & Split Preferences
+                // Currency, Split Preferences & Reminder
                 item(key = "prefs") {
                     Surface(
                         shape = RoundedCornerShape(24.dp),
@@ -267,6 +394,53 @@ fun SettingsScreen(
                                     Text("Include your share of new split expenses in your personal Safe-to-Spend", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Switch(checked = settings.autoMirrorGroupShare, onCheckedChange = viewModel::setAutoMirror)
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Daily logging reminder", style = MaterialTheme.typography.titleSmall)
+                                    Text("A nudge to add the day's income and expenses", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Switch(
+                                    checked = settings.dailyReminderEnabled,
+                                    onCheckedChange = { enabled ->
+                                        val needsPermission = enabled &&
+                                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                            ContextCompat.checkSelfPermission(
+                                                context,
+                                                Manifest.permission.POST_NOTIFICATIONS
+                                            ) != PackageManager.PERMISSION_GRANTED
+                                        if (needsPermission) {
+                                            notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        } else {
+                                            viewModel.setDailyReminderEnabled(enabled)
+                                        }
+                                    }
+                                )
+                            }
+
+                            if (settings.dailyReminderEnabled) {
+                                AssistChip(
+                                    onClick = { showTimePicker = true },
+                                    label = {
+                                        Text(
+                                            String.format(
+                                                Locale.US,
+                                                "Remind me at %02d:%02d",
+                                                settings.dailyReminderHour,
+                                                settings.dailyReminderMinute
+                                            )
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Rounded.AccessTime, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    },
+                                    shape = CircleShape
+                                )
                             }
                         }
                     }
@@ -322,7 +496,17 @@ fun SettingsScreen(
                             ) {
                                 Icon(Icons.Rounded.AutoAwesome, contentDescription = null)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Load Sample Budget & Trip Data")
+                                Text("Load Sample Budget, Trip & Receipts")
+                            }
+
+                            OutlinedButton(
+                                onClick = { showRemoveDemoConfirm = true },
+                                shape = CircleShape,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Remove Sample Data")
                             }
                         }
                     }
@@ -336,5 +520,143 @@ fun SettingsScreen(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 88.dp, start = 16.dp, end = 16.dp)
         )
+    }
+
+    if (showAccountSheet) {
+        AccountEditorSheet(
+            existing = editingAccount,
+            currencyCode = settings.currencyCode,
+            onDismiss = { showAccountSheet = false },
+            onSave = { existing, name, type, opening ->
+                viewModel.saveAccount(existing, name, type, opening)
+                showAccountSheet = false
+            }
+        )
+    }
+
+    if (showTimePicker) {
+        val timeState = rememberTimePickerState(
+            initialHour = settings.dailyReminderHour,
+            initialMinute = settings.dailyReminderMinute,
+            is24Hour = false
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text("Reminder time") },
+            text = {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    TimePicker(state = timeState)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.setDailyReminderTime(timeState.hour, timeState.minute)
+                    showTimePicker = false
+                }) { Text("Set") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showRemoveDemoConfirm) {
+        AlertDialog(
+            onDismissRequest = { showRemoveDemoConfirm = false },
+            title = { Text("Remove sample data?") },
+            text = { Text("This deletes the demo transactions, accounts, budget, bills and split groups. Your own data stays untouched.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.removeDemoData()
+                    showRemoveDemoConfirm = false
+                }) { Text("Remove") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRemoveDemoConfirm = false }) { Text("Cancel") }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AccountEditorSheet(
+    existing: AccountRow?,
+    currencyCode: String,
+    onDismiss: () -> Unit,
+    onSave: (AccountEntity?, String, String, Double) -> Unit
+) {
+    var name by remember { mutableStateOf(existing?.account?.name ?: "") }
+    var type by remember { mutableStateOf(existing?.account?.type ?: "Cash") }
+    var openingText by remember {
+        mutableStateOf(existing?.account?.openingBalance?.takeIf { it != 0.0 }?.toString() ?: "")
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = if (existing == null) "New Account" else "Edit Account",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Account name") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Text("Type", style = MaterialTheme.typography.labelLarge)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(AccountEntity.TYPES) { t ->
+                    FilterChip(
+                        selected = type == t,
+                        onClick = { type = t },
+                        label = { Text(t) },
+                        leadingIcon = { PaymentMethodIcon(method = t, currencyCode = currencyCode) },
+                        shape = CircleShape
+                    )
+                }
+            }
+
+            OutlinedTextField(
+                value = openingText,
+                onValueChange = { openingText = it },
+                label = { Text("Opening balance ($currencyCode)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 20.dp),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+                Spacer(Modifier.width(8.dp))
+                TextButton(
+                    onClick = {
+                        onSave(
+                            existing?.account,
+                            name,
+                            type,
+                            MoneyParser.parse(openingText) ?: 0.0
+                        )
+                    },
+                    enabled = name.isNotBlank()
+                ) { Text("Save") }
+            }
+        }
     }
 }

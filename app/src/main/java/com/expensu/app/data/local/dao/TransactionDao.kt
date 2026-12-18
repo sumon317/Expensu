@@ -41,6 +41,12 @@ interface TransactionDao {
     @Query("DELETE FROM transactions WHERE linkedGroupExpenseId = :groupExpenseId")
     suspend fun deleteByLinkedGroupExpenseId(groupExpenseId: Long)
 
+    @Query("DELETE FROM transactions WHERE recurringId = :recurringId")
+    suspend fun deleteByRecurringId(recurringId: Long)
+
+    @Query("UPDATE transactions SET accountId = NULL WHERE accountId = :accountId")
+    suspend fun clearAccountLink(accountId: Long)
+
     @Query("DELETE FROM transactions")
     suspend fun deleteAll()
 }

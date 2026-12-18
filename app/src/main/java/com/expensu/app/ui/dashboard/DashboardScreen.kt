@@ -64,6 +64,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expensu.app.data.local.entity.TransactionEntity
 import com.expensu.app.ui.components.CategoryAvatar
 import com.expensu.app.ui.components.LiquidBudgetHeroCard
+import com.expensu.app.ui.components.MetaBadge
+import com.expensu.app.ui.components.PaymentMethodIcon
 import com.expensu.app.ui.theme.expenseColor
 import com.expensu.app.ui.theme.incomeColor
 import com.expensu.app.ui.theme.splitColor
@@ -418,7 +420,21 @@ private fun TransactionRowCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "$timeStr · ${tx.paymentMethod}",
+                        text = timeStr,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "·",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    PaymentMethodIcon(
+                        method = tx.paymentMethod,
+                        currencyCode = currencyCode
+                    )
+                    Text(
+                        text = tx.paymentMethod,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -434,15 +450,15 @@ private fun TransactionRowCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                     }
                     if (tx.linkedGroupExpenseId != null) {
-                        Text(
+                        MetaBadge(
                             text = "Split",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = splitColor(),
-                            fontWeight = FontWeight.SemiBold
+                            icon = Icons.Rounded.Group,
+                            color = splitColor()
                         )
                     }
                 }

@@ -1,5 +1,6 @@
 package com.expensu.app.ui.dashboard
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expensu.app.data.local.entity.BudgetPeriodEntity
@@ -12,7 +13,11 @@ import com.expensu.app.data.repository.SplitGroupRepository
 import com.expensu.app.data.repository.TransactionRepository
 import com.expensu.app.util.BudgetPeriodCalc
 import com.expensu.app.util.GroupSettlementCalc
+import com.expensu.app.widget.WidgetRenderer
+import com.expensu.app.widget.WidgetSnapshot
+import com.expensu.app.widget.WidgetSnapshotStore
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -64,7 +69,8 @@ class DashboardViewModel @Inject constructor(
     private val budgetRepo: BudgetRepository,
     private val recurringRepo: RecurringRepository,
     private val groupRepo: SplitGroupRepository,
-    settingsRepo: SettingsRepository
+    settingsRepo: SettingsRepository,
+    @param:ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     private val filterFlow = MutableStateFlow(TxFilter.ALL)
@@ -203,6 +209,26 @@ class DashboardViewModel @Inject constructor(
             activeGroupCount = groupCount
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardUiState())
+
+    init {
+        viewModelScope.launch {
+            uiState.collect { s ->
+                val snapshot = WidgetSnapshot(
+                    currencyCode = s.currencyCode,
+                    todaySpent = s.periodSummary.spentToday,
+                    periodSpent = s.periodSummary.totalSpent,
+                    remainingBudget = s.periodSummary.remainingBudget,
+                    totalBudget = s.periodSummary.totalBudget,
+                    periodName = s.activePeriod?.name ?: "Monthly Budget",
+                    netGroupBalance = s.netGroupBalance,
+                    activeGroupCount = s.activeGroupCount
+                )
+                if (WidgetSnapshotStore.save(appContext, snapshot)) {
+                    WidgetRenderer.updateAll(appContext)
+                }
+            }
+        }
+    }
 
     fun setFilter(filter: TxFilter) {
         filterFlow.value = filter

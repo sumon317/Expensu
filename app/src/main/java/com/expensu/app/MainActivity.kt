@@ -1,5 +1,6 @@
 package com.expensu.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -23,7 +24,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -61,11 +65,21 @@ private val TOP_DESTINATIONS = listOf(
 )
 
 @Composable
-fun ExpensuNavHost() {
+fun ExpensuNavHost(
+    openRoute: String? = null,
+    onRouteHandled: () -> Unit = {}
+) {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
     val showBottomBar = currentRoute in setOf(Routes.TODAY, Routes.GROUPS, Routes.INSIGHTS, Routes.VAULT)
+
+    LaunchedEffect(openRoute) {
+        if (openRoute != null) {
+            navController.navigate(openRoute)
+            onRouteHandled()
+        }
+    }
 
     fun switchTab(route: String) {
         navController.navigate(route) {
@@ -161,10 +175,14 @@ fun ExpensuNavHost() {
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    private var pendingRoute by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        pendingRoute = intent?.getStringExtra(EXTRA_OPEN_ROUTE)
         setContent {
             val mainViewModel: MainViewModel = hiltViewModel()
             val settings by mainViewModel.settings.collectAsStateWithLifecycle()
@@ -177,9 +195,22 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.surface
                 ) {
-                    ExpensuNavHost()
+                    ExpensuNavHost(
+                        openRoute = pendingRoute,
+                        onRouteHandled = { pendingRoute = null }
+                    )
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingRoute = intent.getStringExtra(EXTRA_OPEN_ROUTE)
+    }
+
+    companion object {
+        const val EXTRA_OPEN_ROUTE = "open_route"
     }
 }

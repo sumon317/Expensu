@@ -3,6 +3,8 @@ package com.expensu.app.di
 import android.content.Context
 import androidx.room.Room
 import com.expensu.app.data.local.AppDatabase
+import com.expensu.app.data.local.DbMigrations
+import com.expensu.app.data.local.dao.AccountDao
 import com.expensu.app.data.local.dao.BudgetPeriodDao
 import com.expensu.app.data.local.dao.RecurringBillDao
 import com.expensu.app.data.local.dao.SplitGroupDao
@@ -22,6 +24,7 @@ object AppModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase {
         return Room.databaseBuilder(context, AppDatabase::class.java, "expensu.db")
+            .addMigrations(DbMigrations.MIGRATION_4_5)
             .fallbackToDestructiveMigration(dropAllTables = true)
             .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
             .build()
@@ -31,4 +34,5 @@ object AppModule {
     @Provides fun provideBudgetPeriodDao(db: AppDatabase): BudgetPeriodDao = db.budgetPeriodDao()
     @Provides fun provideRecurringBillDao(db: AppDatabase): RecurringBillDao = db.recurringBillDao()
     @Provides fun provideSplitGroupDao(db: AppDatabase): SplitGroupDao = db.splitGroupDao()
+    @Provides fun provideAccountDao(db: AppDatabase): AccountDao = db.accountDao()
 }

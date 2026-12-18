@@ -1,4 +1,11 @@
 <resources>
     <color name="app_background">#121511</color>
     <color name="splash_background">#121511</color>
+    <color name="widget_surface">#1B211B</color>
+    <color name="widget_text">#EDF2EA</color>
+    <color name="widget_muted">#A7B0A5</color>
+    <color name="widget_accent">#A9D6A4</color>
+    <color name="widget_track">#334033</color>
+    <color name="widget_quick_bg">#3E7A46</color>
+    <color name="widget_quick_text">#FFFFFF</color>
 </resources>

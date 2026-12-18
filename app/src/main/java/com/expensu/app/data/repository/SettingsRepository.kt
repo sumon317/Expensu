@@ -3,12 +3,14 @@ package com.expensu.app.data.repository
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.expensu.app.ui.theme.AppThemePalette
 import com.expensu.app.ui.theme.ThemeMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -21,8 +23,24 @@ data class AppSettings(
     val currencyCode: String = "INR",
     val userName: String = "Me",
     val notificationsEnabled: Boolean = true,
-    val autoMirrorGroupShare: Boolean = true
+    val autoMirrorGroupShare: Boolean = true,
+    val dailyReminderEnabled: Boolean = false,
+    val dailyReminderHour: Int = 21,
+    val dailyReminderMinute: Int = 0
 )
+
+/** IDs of every row created by [com.expensu.app.data.local.seed.DemoDataSeeder]. */
+data class DemoIds(
+    val transactionIds: List<Long> = emptyList(),
+    val billIds: List<Long> = emptyList(),
+    val groupIds: List<Long> = emptyList(),
+    val budgetIds: List<Long> = emptyList(),
+    val accountIds: List<Long> = emptyList()
+) {
+    val isEmpty: Boolean
+        get() = transactionIds.isEmpty() && billIds.isEmpty() && groupIds.isEmpty() &&
+            budgetIds.isEmpty() && accountIds.isEmpty()
+}
 
 @Singleton
 class SettingsRepository @Inject constructor(
@@ -35,6 +53,14 @@ class SettingsRepository @Inject constructor(
         val USER_NAME = stringPreferencesKey("user_name")
         val NOTIFICATIONS = booleanPreferencesKey("notifications_enabled")
         val AUTO_MIRROR_GROUP = booleanPreferencesKey("auto_mirror_group_share")
+        val DAILY_REMINDER = booleanPreferencesKey("daily_reminder_enabled")
+        val DAILY_REMINDER_HOUR = intPreferencesKey("daily_reminder_hour")
+        val DAILY_REMINDER_MINUTE = intPreferencesKey("daily_reminder_minute")
+        val DEMO_TX_IDS = stringPreferencesKey("demo_transaction_ids")
+        val DEMO_BILL_IDS = stringPreferencesKey("demo_bill_ids")
+        val DEMO_GROUP_IDS = stringPreferencesKey("demo_group_ids")
+        val DEMO_BUDGET_IDS = stringPreferencesKey("demo_budget_ids")
+        val DEMO_ACCOUNT_IDS = stringPreferencesKey("demo_account_ids")
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -44,7 +70,10 @@ class SettingsRepository @Inject constructor(
             currencyCode = prefs[Keys.CURRENCY] ?: "INR",
             userName = prefs[Keys.USER_NAME] ?: "Me",
             notificationsEnabled = prefs[Keys.NOTIFICATIONS] ?: true,
-            autoMirrorGroupShare = prefs[Keys.AUTO_MIRROR_GROUP] ?: true
+            autoMirrorGroupShare = prefs[Keys.AUTO_MIRROR_GROUP] ?: true,
+            dailyReminderEnabled = prefs[Keys.DAILY_REMINDER] ?: false,
+            dailyReminderHour = prefs[Keys.DAILY_REMINDER_HOUR] ?: 21,
+            dailyReminderMinute = prefs[Keys.DAILY_REMINDER_MINUTE] ?: 0
         )
     }
 
@@ -70,5 +99,49 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setAutoMirrorGroupShare(enabled: Boolean) {
         context.dataStore.edit { it[Keys.AUTO_MIRROR_GROUP] = enabled }
+    }
+
+    suspend fun setDailyReminderEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.DAILY_REMINDER] = enabled }
+    }
+
+    suspend fun setDailyReminderTime(hour: Int, minute: Int) {
+        context.dataStore.edit {
+            it[Keys.DAILY_REMINDER_HOUR] = hour.coerceIn(0, 23)
+            it[Keys.DAILY_REMINDER_MINUTE] = minute.coerceIn(0, 59)
+        }
+    }
+
+    suspend fun setDemoIds(ids: DemoIds) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.DEMO_TX_IDS] = ids.transactionIds.joinToString(",")
+            prefs[Keys.DEMO_BILL_IDS] = ids.billIds.joinToString(",")
+            prefs[Keys.DEMO_GROUP_IDS] = ids.groupIds.joinToString(",")
+            prefs[Keys.DEMO_BUDGET_IDS] = ids.budgetIds.joinToString(",")
+            prefs[Keys.DEMO_ACCOUNT_IDS] = ids.accountIds.joinToString(",")
+        }
+    }
+
+    suspend fun getDemoIds(): DemoIds {
+        val prefs = context.dataStore.data.first()
+        fun parse(key: androidx.datastore.preferences.core.Preferences.Key<String>): List<Long> =
+            prefs[key]?.split(',')?.mapNotNull { it.trim().toLongOrNull() } ?: emptyList()
+        return DemoIds(
+            transactionIds = parse(Keys.DEMO_TX_IDS),
+            billIds = parse(Keys.DEMO_BILL_IDS),
+            groupIds = parse(Keys.DEMO_GROUP_IDS),
+            budgetIds = parse(Keys.DEMO_BUDGET_IDS),
+            accountIds = parse(Keys.DEMO_ACCOUNT_IDS)
+        )
+    }
+
+    suspend fun clearDemoIds() {
+        context.dataStore.edit { prefs ->
+            prefs.remove(Keys.DEMO_TX_IDS)
+            prefs.remove(Keys.DEMO_BILL_IDS)
+            prefs.remove(Keys.DEMO_GROUP_IDS)
+            prefs.remove(Keys.DEMO_BUDGET_IDS)
+            prefs.remove(Keys.DEMO_ACCOUNT_IDS)
+        }
     }
 }

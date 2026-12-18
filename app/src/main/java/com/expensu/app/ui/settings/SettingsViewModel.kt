@@ -4,33 +4,49 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.expensu.app.data.local.entity.AccountEntity
 import com.expensu.app.data.local.seed.DemoDataSeeder
+import com.expensu.app.data.repository.AccountRepository
 import com.expensu.app.data.repository.AppSettings
 import com.expensu.app.data.repository.SettingsRepository
 import com.expensu.app.data.repository.TransactionRepository
 import com.expensu.app.ui.theme.AppThemePalette
 import com.expensu.app.ui.theme.ThemeMode
+import com.expensu.app.util.AccountBalanceCalc
 import com.expensu.app.util.BackupHelper
 import com.expensu.app.util.CsvExporter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+data class AccountRow(
+    val account: AccountEntity,
+    val balance: Double
+)
+
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settingsRepo: SettingsRepository,
     private val transactionRepo: TransactionRepository,
+    private val accountRepo: AccountRepository,
     private val backupHelper: BackupHelper,
     private val demoSeeder: DemoDataSeeder
 ) : ViewModel() {
 
     val settings: StateFlow<AppSettings> = settingsRepo.settingsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
+
+    val accounts: StateFlow<List<AccountRow>> =
+        combine(accountRepo.observeAll(), transactionRepo.observeAll()) { accounts, txs ->
+            val balances = AccountBalanceCalc.balances(accounts, txs)
+            accounts.map { AccountRow(it, balances[it.id] ?: it.openingBalance) }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message
@@ -57,6 +73,45 @@ class SettingsViewModel @Inject constructor(
 
     fun setAutoMirror(enabled: Boolean) {
         viewModelScope.launch { settingsRepo.setAutoMirrorGroupShare(enabled) }
+    }
+
+    fun setDailyReminderEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepo.setDailyReminderEnabled(enabled) }
+    }
+
+    fun setDailyReminderTime(hour: Int, minute: Int) {
+        viewModelScope.launch { settingsRepo.setDailyReminderTime(hour, minute) }
+    }
+
+    fun saveAccount(existing: AccountEntity?, name: String, type: String, openingBalance: Double) {
+        val clean = name.trim()
+        if (clean.isEmpty()) {
+            _message.value = "Give the account a name"
+            return
+        }
+        viewModelScope.launch {
+            val colorIndex = existing?.colorIndex ?: (accounts.value.size % 6)
+            accountRepo.upsert(
+                AccountEntity(
+                    id = existing?.id ?: 0L,
+                    name = clean,
+                    type = type,
+                    openingBalance = openingBalance,
+                    colorIndex = colorIndex,
+                    isArchived = existing?.isArchived ?: false,
+                    createdAt = existing?.createdAt ?: System.currentTimeMillis()
+                )
+            )
+            _message.value = if (existing == null) "Account added" else "Account updated"
+        }
+    }
+
+    fun deleteAccount(id: Long) {
+        viewModelScope.launch {
+            transactionRepo.clearAccountLink(id)
+            accountRepo.deleteById(id)
+            _message.value = "Account removed"
+        }
     }
 
     fun exportCsvToUri(context: Context, uri: Uri) {
@@ -97,6 +152,7 @@ class SettingsViewModel @Inject constructor(
                 val json = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                     ?: error("Cannot read backup file")
                 backupHelper.importFromJson(json)
+                settingsRepo.clearDemoIds()
             }.onSuccess { count ->
                 _message.value = "Restored $count records from backup"
             }.onFailure { err ->
@@ -108,7 +164,14 @@ class SettingsViewModel @Inject constructor(
     fun loadDemoData() {
         viewModelScope.launch {
             demoSeeder.seedAll()
-            _message.value = "Sample budget, bills, card & Goa trip loaded"
+            _message.value = "Sample budget, accounts, bills, trip & receipts loaded"
+        }
+    }
+
+    fun removeDemoData() {
+        viewModelScope.launch {
+            val removed = demoSeeder.removeDemoData()
+            _message.value = if (removed) "Sample data removed" else "No sample data to remove"
         }
     }
 }

@@ -80,6 +80,10 @@ class BudgetRepository @Inject constructor(
         return active
     }
 
+    suspend fun deleteById(id: Long) = dao.deleteById(id)
+
+    suspend fun reactivateLatest() = dao.reactivateLatest()
+
     private fun defaultPeriodLabel(periodType: String, startMillis: Long): String {
         val local = Instant.ofEpochMilli(startMillis).atZone(ZoneId.systemDefault()).toLocalDate()
         return when (periodType) {

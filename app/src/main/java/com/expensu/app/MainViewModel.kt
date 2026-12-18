@@ -1,19 +1,37 @@
 package com.expensu.app
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expensu.app.data.repository.AppSettings
 import com.expensu.app.data.repository.SettingsRepository
+import com.expensu.app.work.DailyReminderWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
-    settingsRepository: SettingsRepository
+    settingsRepository: SettingsRepository,
+    @param:ApplicationContext private val context: Context
 ) : ViewModel() {
     val settings: StateFlow<AppSettings> = settingsRepository.settingsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
+
+    init {
+        viewModelScope.launch {
+            settingsRepository.settingsFlow
+                .map { Triple(it.dailyReminderEnabled, it.dailyReminderHour, it.dailyReminderMinute) }
+                .distinctUntilChanged()
+                .collect { (enabled, hour, minute) ->
+                    DailyReminderWorker.schedule(context, enabled, hour, minute)
+                }
+        }
+    }
 }

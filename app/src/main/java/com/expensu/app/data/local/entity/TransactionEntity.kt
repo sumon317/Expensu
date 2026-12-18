@@ -14,7 +14,8 @@ import androidx.room.PrimaryKey
         Index("date"),
         Index("category"),
         Index("creditCardId"),
-        Index("linkedGroupExpenseId")
+        Index("linkedGroupExpenseId"),
+        Index("accountId")
     ]
 )
 data class TransactionEntity(
@@ -27,6 +28,7 @@ data class TransactionEntity(
     val place: String = "",
     val paymentMethod: String = "UPI",
     val attachmentUri: String = "",
+    val accountId: Long? = null,
     val creditCardId: Long? = null,
     val recurringId: Long? = null,
     val linkedGroupExpenseId: Long? = null

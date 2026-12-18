@@ -33,4 +33,10 @@ interface BudgetPeriodDao {
 
     @Query("DELETE FROM budget_periods")
     suspend fun deleteAll()
+
+    @Query("DELETE FROM budget_periods WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("UPDATE budget_periods SET isActive = 1 WHERE id = (SELECT id FROM budget_periods ORDER BY startDate DESC LIMIT 1)")
+    suspend fun reactivateLatest()
 }

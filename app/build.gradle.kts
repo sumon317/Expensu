@@ -15,8 +15,8 @@ android {
         applicationId = "com.expensu.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.0.0-beta"
+        versionCode = 2
+        versionName = "0.0.1-beta"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

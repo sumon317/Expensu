@@ -1,3 +1,6 @@
 <resources>
     <string name="app_name">Expensu</string>
+    <string name="widget_today_desc">Today\'s spending and safe-to-spend</string>
+    <string name="widget_budget_desc">Budget remaining at a glance</string>
+    <string name="widget_quick_add_desc">One-tap add expense shortcut</string>
 </resources>

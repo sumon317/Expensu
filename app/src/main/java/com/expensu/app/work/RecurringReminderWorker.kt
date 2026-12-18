@@ -8,6 +8,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.expensu.app.data.local.AppDatabase
+import com.expensu.app.data.local.DbMigrations
 import com.expensu.app.data.local.entity.TransactionEntity
 import com.expensu.app.util.BudgetPeriodCalc
 import com.expensu.app.util.CurrencyFormatter
@@ -27,6 +28,7 @@ class RecurringReminderWorker(
 
     override suspend fun doWork(): Result {
         val db = Room.databaseBuilder(applicationContext, AppDatabase::class.java, "expensu.db")
+            .addMigrations(DbMigrations.MIGRATION_4_5)
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
         return try {

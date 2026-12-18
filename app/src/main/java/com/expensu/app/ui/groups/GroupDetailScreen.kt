@@ -88,6 +88,7 @@ import com.expensu.app.data.local.entity.SplitGroupEntity
 import com.expensu.app.ui.components.CategoryAvatar
 import com.expensu.app.ui.components.CategoryDonutChart
 import com.expensu.app.ui.components.CategorySlice
+import com.expensu.app.ui.components.ReceiptDialog
 import com.expensu.app.ui.theme.ExpensuChartColors
 import com.expensu.app.ui.theme.expenseColor
 import com.expensu.app.ui.theme.groupTintColor
@@ -608,6 +609,7 @@ private fun GroupExpenseEditorSheet(
     var place by remember { mutableStateOf(existing?.place ?: "") }
     var note by remember { mutableStateOf(existing?.note ?: "") }
     var attachmentUri by remember { mutableStateOf(existing?.attachmentUri ?: "") }
+    var showReceipt by remember { mutableStateOf(false) }
     var splitMode by remember { mutableStateOf(existing?.splitMode ?: "equal") }
     var mirrorToPersonal by remember { mutableStateOf(existing?.mirrorToPersonal ?: defaultMirror) }
 
@@ -833,6 +835,10 @@ private fun GroupExpenseEditorSheet(
                 shape = CircleShape
             )
 
+            if (attachmentUri.isNotBlank()) {
+                TextButton(onClick = { showReceipt = true }) { Text("View Receipt") }
+            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -856,6 +862,10 @@ private fun GroupExpenseEditorSheet(
                 }
             }
         }
+    }
+
+    if (showReceipt && attachmentUri.isNotBlank()) {
+        ReceiptDialog(uriString = attachmentUri, onDismiss = { showReceipt = false })
     }
 }
 
