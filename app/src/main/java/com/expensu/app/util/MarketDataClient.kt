@@ -154,7 +154,7 @@ class MarketDataClient {
     suspend fun fetchYahooQuote(symbol: String): YahooQuote? = withContext(Dispatchers.IO) {
         val clean = symbol.trim().uppercase()
         if (clean.isEmpty()) return@withContext null
-        MarketDataParsers.parseYahooQuote(get("$YAHOO_URL/$clean?interval=1d&range=1d"))
+        MarketDataParsers.parseYahooQuote(get("$YAHOO_URL/$clean?interval=5m&range=1d"))
     }
 
     suspend fun fetchYahooPrice(symbol: String): Double? = fetchYahooQuote(symbol)?.price
