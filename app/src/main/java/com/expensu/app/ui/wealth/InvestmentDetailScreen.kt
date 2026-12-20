@@ -1,6 +1,8 @@
 package com.expensu.app.ui.wealth
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,6 +63,7 @@ import com.expensu.app.util.CurrencyFormatter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -212,7 +216,9 @@ fun InvestmentDetailScreen(
                         }
                     } else {
                         PriceLineChart(
-                            values = history.map { it.second },
+                            points = history,
+                            currencyCode = currency,
+                            rangeLabel = selectedRange.label,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(150.dp)
@@ -303,10 +309,15 @@ private fun DetailRow(label: String, value: String) {
     }
 }
 
-/** Minimal sparkline-style price chart with a soft gradient fill. */
+/** Interactive sparkline: press or drag to see the price and date at that point. */
 @Composable
-private fun PriceLineChart(values: List<Double>, modifier: Modifier = Modifier) {
-    if (values.size < 2) {
+private fun PriceLineChart(
+    points: List<Pair<Long, Double>>,
+    currencyCode: String,
+    rangeLabel: String,
+    modifier: Modifier = Modifier
+) {
+    if (points.size < 2) {
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
             Text(
                 text = "No price history yet – add a ticker and refresh.",
@@ -316,36 +327,108 @@ private fun PriceLineChart(values: List<Double>, modifier: Modifier = Modifier) 
         }
         return
     }
+    val values = points.map { it.second }
+    val min = values.min()
+    val max = values.max()
+    val span = (max - min).takeIf { it > 0.0 } ?: 1.0
     val line = MaterialTheme.colorScheme.primary
-    Canvas(modifier = modifier) {
-        val min = values.min()
-        val max = values.max()
-        val range = (max - min).takeIf { it > 0.0 } ?: 1.0
-        val step = size.width / (values.size - 1)
-        val top = size.height * 0.06f
-        val usable = size.height * 0.88f
-        val points = values.mapIndexed { i, v ->
-            Offset(i * step, top + usable * (1f - ((v - min) / range).toFloat()))
+    val crosshair = MaterialTheme.colorScheme.onSurfaceVariant
+    val dotCore = MaterialTheme.colorScheme.surface
+    var selectedIndex by remember(points) { mutableStateOf<Int?>(null) }
+
+    Box(modifier = modifier) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(points) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        fun pick(x: Float) {
+                            selectedIndex = ((x / size.width) * (points.size - 1))
+                                .roundToInt().coerceIn(0, points.size - 1)
+                        }
+                        pick(down.position.x)
+                        var pressed = true
+                        while (pressed) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change != null) {
+                                pick(change.position.x)
+                                pressed = change.pressed
+                            } else {
+                                pressed = false
+                            }
+                        }
+                        selectedIndex = null
+                    }
+                }
+        ) {
+            val step = size.width / (points.size - 1)
+            val top = size.height * 0.06f
+            val usable = size.height * 0.88f
+            fun yFor(v: Double) = top + usable * (1f - ((v - min) / span).toFloat())
+            val offsets = values.mapIndexed { i, v -> Offset(i * step, yFor(v)) }
+            val path = Path().apply {
+                moveTo(offsets.first().x, offsets.first().y)
+                offsets.drop(1).forEach { lineTo(it.x, it.y) }
+            }
+            val fill = Path().apply {
+                addPath(path)
+                lineTo(size.width, size.height)
+                lineTo(0f, size.height)
+                close()
+            }
+            drawPath(
+                path = fill,
+                brush = Brush.verticalGradient(listOf(line.copy(alpha = 0.22f), Color.Transparent))
+            )
+            drawPath(
+                path = path,
+                color = line,
+                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+            )
+
+            val sel = selectedIndex
+            if (sel != null) {
+                val p = offsets[sel]
+                drawLine(
+                    color = crosshair.copy(alpha = 0.5f),
+                    start = Offset(p.x, 0f),
+                    end = Offset(p.x, size.height),
+                    strokeWidth = 1.dp.toPx()
+                )
+                drawCircle(color = line, radius = 5.dp.toPx(), center = p)
+                drawCircle(color = dotCore, radius = 2.dp.toPx(), center = p)
+            } else {
+                drawCircle(color = line, radius = 4.dp.toPx(), center = offsets.last())
+            }
         }
-        val path = Path().apply {
-            moveTo(points.first().x, points.first().y)
-            points.drop(1).forEach { lineTo(it.x, it.y) }
+
+        selectedIndex?.let { idx ->
+            val point = points[idx]
+            val pattern = if (rangeLabel == "Today") "h:mm a" else "d MMM yy"
+            val fmt = remember(pattern) { SimpleDateFormat(pattern, Locale.US) }
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.inverseSurface,
+                modifier = Modifier
+                    .align(if (idx < points.size / 2) Alignment.TopEnd else Alignment.TopStart)
+                    .padding(4.dp)
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    Text(
+                        text = CurrencyFormatter.format(point.second, currencyCode),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.inverseOnSurface
+                    )
+                    Text(
+                        text = fmt.format(Date(point.first * 1000)),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.7f)
+                    )
+                }
+            }
         }
-        val fill = Path().apply {
-            addPath(path)
-            lineTo(size.width, size.height)
-            lineTo(0f, size.height)
-            close()
-        }
-        drawPath(
-            path = fill,
-            brush = Brush.verticalGradient(listOf(line.copy(alpha = 0.22f), Color.Transparent))
-        )
-        drawPath(
-            path = path,
-            color = line,
-            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
-        )
-        drawCircle(color = line, radius = 4.dp.toPx(), center = points.last())
     }
 }
