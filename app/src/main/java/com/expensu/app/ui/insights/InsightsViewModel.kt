@@ -130,7 +130,7 @@ class InsightsViewModel @Inject constructor(
         val inPeriod = txs.filter { it.date in pStart until pEnd }
         val expenses = inPeriod.filter { it.type == "expense" }
         val prevExpenses = txs.filter { it.type == "expense" && it.date in prevStart until pStart }
-        val income = inPeriod.filter { it.type == "income" }.sumOf { it.amount }
+        val income = inPeriod.filter { it.type == "income" && it.refundOfTransactionId == null }.sumOf { it.amount }
         val totalSpent = expenses.sumOf { RefundCalc.netSpend(it) }
         val prevSpent = prevExpenses.sumOf { RefundCalc.netSpend(it) }
         val deltaPct = if (prevSpent > 0.0) ((totalSpent - prevSpent) / prevSpent) * 100.0 else null

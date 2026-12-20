@@ -154,7 +154,7 @@ class DashboardViewModel @Inject constructor(
 
         val inPeriod = personal.txs.filter { it.date in pStart until pEnd }
         val spentInPeriod = inPeriod.filter { it.type == "expense" }.sumOf { it.amount }
-        val incomeInPeriod = inPeriod.filter { it.type == "income" }.sumOf { it.amount }
+        val incomeInPeriod = inPeriod.filter { it.type == "income" && it.refundOfTransactionId == null }.sumOf { it.amount }
         val spentToday = personal.txs
             .filter { it.type == "expense" && it.date in todayStart until tomorrowStart }
             .sumOf { it.amount }

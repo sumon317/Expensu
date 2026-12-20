@@ -31,23 +31,26 @@ object LoanEmiCalc {
         if (principal <= 0.0 || tenureMonths <= 0) {
             return LoanSummary(0.0, 0.0, 0.0, emptyList())
         }
+        // Clamp: an unbounded tenure preallocates the schedule and makes the compounding factor overflow.
+        val tenure = tenureMonths.coerceIn(1, 600)
         val monthlyRate = (annualInterestRatePct.coerceAtLeast(0.0) / 12.0) / 100.0
-        val emi = if (monthlyRate == 0.0) {
-            principal / tenureMonths
+        val rawEmi = if (monthlyRate == 0.0) {
+            principal / tenure
         } else {
-            val factor = (1.0 + monthlyRate).pow(tenureMonths)
+            val factor = (1.0 + monthlyRate).pow(tenure)
             principal * monthlyRate * factor / (factor - 1.0)
         }
+        val emi = if (rawEmi.isFinite() && rawEmi > 0.0) rawEmi else principal / tenure
 
-        val schedule = ArrayList<EmiInstallment>(tenureMonths)
+        val schedule = ArrayList<EmiInstallment>(tenure)
         var balance = principal
         var totalPaid = 0.0
         var totalInterest = 0.0
 
-        for (m in 1..tenureMonths) {
+        for (m in 1..tenure) {
             val interest = balance * monthlyRate
-            val rawPrincipal = if (m == tenureMonths) balance else (emi - interest).coerceAtLeast(0.0)
-            val actualEmi = if (m == tenureMonths) balance + interest else emi
+            val rawPrincipal = if (m == tenure) balance else (emi - interest).coerceAtLeast(0.0)
+            val actualEmi = if (m == tenure) balance + interest else emi
             balance = (balance - rawPrincipal).coerceAtLeast(0.0)
             totalPaid += actualEmi
             totalInterest += interest
