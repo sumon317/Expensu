@@ -199,20 +199,21 @@ fun InvestmentDetailScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         if (item.ticker.isNotBlank()) {
+                            val marketOpen = isNseMarketOpen()
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = incomeColor(),
+                                    color = if (marketOpen) incomeColor() else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(6.dp)
                                 ) {}
                                 Text(
-                                    text = "LIVE",
+                                    text = if (marketOpen) "LIVE" else "MARKET CLOSED",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = incomeColor()
+                                    color = if (marketOpen) incomeColor() else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -331,6 +332,16 @@ private fun DetailRow(label: String, value: String) {
             modifier = Modifier.padding(start = 16.dp)
         )
     }
+}
+
+/** NSE cash-market hours: Mon–Fri, 09:15–15:30 IST. */
+private fun isNseMarketOpen(
+    now: java.time.ZonedDateTime = java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
+): Boolean {
+    val day = now.dayOfWeek
+    if (day == java.time.DayOfWeek.SATURDAY || day == java.time.DayOfWeek.SUNDAY) return false
+    val minutes = now.hour * 60 + now.minute
+    return minutes in (9 * 60 + 15)..(15 * 60 + 30)
 }
 
 /** Interactive sparkline: press or drag to see the price and date at that point. */

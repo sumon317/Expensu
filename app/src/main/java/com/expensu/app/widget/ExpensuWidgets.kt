@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.view.View
 import android.widget.RemoteViews
 import com.expensu.app.MainActivity
 import com.expensu.app.R
@@ -43,6 +44,26 @@ class QuickAddWidgetProvider : AppWidgetProvider() {
     }
 }
 
+class RecentWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ) {
+        appWidgetIds.forEach { WidgetRenderer.renderRecent(context, appWidgetManager, it) }
+    }
+}
+
+class BillsWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ) {
+        appWidgetIds.forEach { WidgetRenderer.renderBills(context, appWidgetManager, it) }
+    }
+}
+
 object WidgetRenderer {
 
     fun updateAll(context: Context) {
@@ -50,13 +71,17 @@ object WidgetRenderer {
         listOf(
             TodayWidgetProvider::class.java,
             BudgetWidgetProvider::class.java,
-            QuickAddWidgetProvider::class.java
+            QuickAddWidgetProvider::class.java,
+            RecentWidgetProvider::class.java,
+            BillsWidgetProvider::class.java
         ).forEach { provider ->
             val ids = manager.getAppWidgetIds(ComponentName(context, provider))
             ids.forEach { id ->
                 when (provider) {
                     TodayWidgetProvider::class.java -> renderToday(context, manager, id)
                     BudgetWidgetProvider::class.java -> renderBudget(context, manager, id)
+                    RecentWidgetProvider::class.java -> renderRecent(context, manager, id)
+                    BillsWidgetProvider::class.java -> renderBills(context, manager, id)
                     else -> renderQuickAdd(context, manager, id)
                 }
             }
@@ -124,6 +149,34 @@ object WidgetRenderer {
     internal fun renderQuickAdd(context: Context, manager: AppWidgetManager, widgetId: Int) {
         val views = RemoteViews(context.packageName, R.layout.widget_quick_add)
         views.setOnClickPendingIntent(R.id.widget_root, openApp(context, 30, route = "add"))
+        manager.updateAppWidget(widgetId, views)
+    }
+
+    internal fun renderRecent(context: Context, manager: AppWidgetManager, widgetId: Int) {
+        val snapshot = WidgetSnapshotStore.read(context)
+        val views = RemoteViews(context.packageName, R.layout.widget_recent)
+        val slots = listOf(R.id.widget_recent_1, R.id.widget_recent_2, R.id.widget_recent_3)
+        slots.forEachIndexed { index, id ->
+            val line = snapshot.recentTransactions.getOrNull(index)
+            views.setTextViewText(id, line.orEmpty())
+            views.setViewVisibility(id, if (line != null) View.VISIBLE else View.GONE)
+        }
+        views.setViewVisibility(
+            R.id.widget_recent_empty,
+            if (snapshot.recentTransactions.isEmpty()) View.VISIBLE else View.GONE
+        )
+        views.setOnClickPendingIntent(R.id.widget_root, openApp(context, 40))
+        manager.updateAppWidget(widgetId, views)
+    }
+
+    internal fun renderBills(context: Context, manager: AppWidgetManager, widgetId: Int) {
+        val snapshot = WidgetSnapshotStore.read(context)
+        val views = RemoteViews(context.packageName, R.layout.widget_bills)
+        views.setTextViewText(
+            R.id.widget_bills_line,
+            snapshot.nextBill.ifBlank { "No upcoming bills" }
+        )
+        views.setOnClickPendingIntent(R.id.widget_root, openApp(context, 50, route = "recurring"))
         manager.updateAppWidget(widgetId, views)
     }
 
