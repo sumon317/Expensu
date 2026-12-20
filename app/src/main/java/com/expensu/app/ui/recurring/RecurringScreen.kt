@@ -86,7 +86,12 @@ fun RecurringScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { showAddSheet = true }, shape = CircleShape) {
+            FloatingActionButton(
+                onClick = { showAddSheet = true },
+                shape = CircleShape,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ) {
                 Icon(Icons.Rounded.Add, contentDescription = "Add bill or card")
             }
         }

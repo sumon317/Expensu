@@ -83,7 +83,7 @@ fun InsightsScreen(
                 title = {
                     Column {
                         Text(
-                            text = "Analytics",
+                            text = "Insights",
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold
                         )

@@ -12,6 +12,7 @@ import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -23,11 +24,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.expensu.app.util.CurrencyFormatter
 
 /**
- * Compact glyph for a payment method. UPI renders as a small wordmark, cash renders the
- * active currency's symbol (₹, $, € …), and the rest use matching Material icons.
+ * Compact glyph for a payment method. Every method renders a matching Material icon so
+ * that callers can always pair it with a text label without duplicating the glyph.
  */
 @Composable
 fun PaymentMethodIcon(
@@ -37,22 +37,8 @@ fun PaymentMethodIcon(
     tint: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
     when (method.trim().lowercase()) {
-        "upi" -> Text(
-            text = "UPI",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.ExtraBold,
-            color = tint,
-            maxLines = 1,
-            modifier = modifier
-        )
-        "cash" -> Text(
-            text = CurrencyFormatter.symbolFor(currencyCode),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = tint,
-            maxLines = 1,
-            modifier = modifier
-        )
+        "upi" -> MethodIcon(Icons.Rounded.QrCode2, tint, modifier)
+        "cash" -> MethodIcon(Icons.Rounded.Payments, tint, modifier)
         "card", "credit card" -> MethodIcon(Icons.Rounded.CreditCard, tint, modifier)
         "bank" -> MethodIcon(Icons.Rounded.AccountBalance, tint, modifier)
         "wallet" -> MethodIcon(Icons.Rounded.AccountBalanceWallet, tint, modifier)

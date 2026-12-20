@@ -183,6 +183,8 @@ fun GroupDetailScreen(
                     showAddExpenseSheet = true
                 },
                 shape = CircleShape,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
                 icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
                 text = { Text("Add Split") }
             )

@@ -230,7 +230,7 @@ fun GroupsScreen(
                                                 "${card.group.primaryCurrency} / ${card.group.secondaryCurrency}"
                                             } else card.group.primaryCurrency
                                             Text(
-                                                text = "${card.members.size} members · $curLabel · ${card.expenses.size} entries",
+                                                text = "${card.members.size} ${if (card.members.size == 1) "member" else "members"} · $curLabel · ${card.expenses.size} ${if (card.expenses.size == 1) "entry" else "entries"}",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )

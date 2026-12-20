@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CurrencyExchange
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -41,6 +42,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expensu.app.data.local.entity.TransactionEntity
 import com.expensu.app.ui.components.CategoryAvatar
+import com.expensu.app.ui.components.EmptyStateCard
 import com.expensu.app.ui.theme.incomeColor
 import com.expensu.app.ui.theme.warningColor
 import com.expensu.app.util.CurrencyFormatter
@@ -123,18 +125,11 @@ fun RefundCenterScreen(
 
             if (items.isEmpty()) {
                 item(key = "empty") {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Toggle \"Refundable / Reimbursable\" when adding an expense (work travel, shared tickets, returns) to track reimbursements here and keep your net spend accurate.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(18.dp)
-                        )
-                    }
+                    EmptyStateCard(
+                        icon = Icons.Rounded.CurrencyExchange,
+                        title = "Nothing to reimburse",
+                        message = "Toggle \"Refundable / Reimbursable\" when adding an expense (work travel, shared tickets, returns) to track reimbursements here and keep your net spend accurate."
+                    )
                 }
             } else {
                 items(items, key = { it.id }) { tx ->

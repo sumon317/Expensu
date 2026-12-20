@@ -10,6 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -89,7 +91,7 @@ import java.util.Locale
 private val PAYMENT_METHODS = listOf("UPI", "Cash", "Card", "Bank", "Wallet")
 private val QUICK_INCREMENTS = listOf(50.0, 100.0, 200.0, 500.0)
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AddTransactionScreen(
     onNavigateBack: () -> Unit = {},
@@ -247,24 +249,19 @@ fun AddTransactionScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // Expense / Income / Transfer Toggle + Date Chip
-                Row(
+                // Expense / Income / Transfer Toggle + Date Chip (wraps instead of clipping)
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        items(listOf("expense" to "Expense", "income" to "Income", "transfer" to "Transfer")) { (key, label) ->
-                            FilterChip(
-                                selected = state.type == key,
-                                onClick = { viewModel.onTypeChange(key) },
-                                label = { Text(label) },
-                                shape = CircleShape
-                            )
-                        }
+                    listOf("expense" to "Expense", "income" to "Income", "transfer" to "Transfer").forEach { (key, label) ->
+                        FilterChip(
+                            selected = state.type == key,
+                            onClick = { viewModel.onTypeChange(key) },
+                            label = { Text(label) },
+                            shape = CircleShape
+                        )
                     }
                     AssistChip(
                         onClick = { showDatePicker = true },

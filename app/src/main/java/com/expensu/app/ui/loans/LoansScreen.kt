@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.AlertDialog
@@ -52,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expensu.app.data.local.entity.DebtLoanEntity
+import com.expensu.app.ui.components.EmptyStateCard
 import com.expensu.app.ui.theme.expenseColor
 import com.expensu.app.ui.theme.incomeColor
 import com.expensu.app.util.CurrencyFormatter
@@ -93,7 +96,9 @@ fun LoansScreen(
                 onClick = {
                     editingLoan = null
                     showEditor = true
-                }
+                },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = "Add loan or debt")
             }
@@ -163,18 +168,20 @@ fun LoansScreen(
 
             if (filtered.isEmpty()) {
                 item(key = "empty") {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Track bank loans (with automatic EMI & amortization schedule) plus money lent to or borrowed from friends with partial repayments.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(18.dp)
-                        )
-                    }
+                    EmptyStateCard(
+                        icon = Icons.Rounded.AccountBalance,
+                        title = "No loans or debts yet",
+                        message = "Track bank loans with an automatic EMI & amortization schedule, or money lent to and borrowed from friends with partial repayments.",
+                        primaryAction = {
+                            Button(
+                                onClick = {
+                                    editingLoan = null
+                                    showEditor = true
+                                },
+                                shape = CircleShape
+                            ) { Text("Add Loan") }
+                        }
+                    )
                 }
             } else {
                 items(filtered, key = { it.id }) { loan ->

@@ -20,7 +20,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -55,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expensu.app.data.local.entity.CategoryBudgetEntity
 import com.expensu.app.data.local.entity.SavingsGoalEntity
 import com.expensu.app.ui.components.CategoryAvatar
+import com.expensu.app.ui.components.EmptyStateCard
 import com.expensu.app.ui.theme.expenseColor
 import com.expensu.app.ui.theme.incomeColor
 import com.expensu.app.ui.theme.warningColor
@@ -78,7 +81,7 @@ fun GoalsBudgetsScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Goals & Category Budgets", fontWeight = FontWeight.Bold) },
+            title = { Text("Goals & Budgets", fontWeight = FontWeight.Bold) },
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
@@ -114,18 +117,11 @@ fun GoalsBudgetsScreen(
 
             if (state.categoryBudgets.isEmpty()) {
                 item(key = "cat_budgets_empty") {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Set per-category spending limits (Food, Shopping, Travel...) with daily/weekly/monthly/yearly periods and automatic rollover carry.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(16.dp)
-                        )
-                    }
+                    EmptyStateCard(
+                        icon = Icons.Rounded.Category,
+                        title = "No category budgets",
+                        message = "Set per-category spending limits (Food, Shopping, Travel...) with daily/weekly/monthly/yearly periods and automatic rollover carry."
+                    )
                 }
             } else {
                 items(state.categoryBudgets, key = { "cb_${it.budget.id}" }) { row ->
@@ -213,18 +209,11 @@ fun GoalsBudgetsScreen(
 
             if (state.goals.isEmpty()) {
                 item(key = "goals_empty") {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Create savings goals (Emergency Fund, Trip, New Laptop) and log quick contributions as you save.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(16.dp)
-                        )
-                    }
+                    EmptyStateCard(
+                        icon = Icons.Rounded.Flag,
+                        title = "No savings goals",
+                        message = "Create savings goals (Emergency Fund, Trip, New Laptop) and log quick contributions as you save."
+                    )
                 }
             } else {
                 items(state.goals, key = { "goal_${it.id}" }) { goal ->
