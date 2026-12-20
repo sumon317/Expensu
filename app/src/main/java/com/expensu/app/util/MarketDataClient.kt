@@ -102,10 +102,19 @@ object MarketDataParsers {
 
     /** Price plus previous close, from the chart meta block. */
     fun parseYahooQuote(json: String): YahooQuote? = runCatching {
-        val meta = JSONObject(json).getJSONObject("chart")
+        val result = JSONObject(json).getJSONObject("chart")
             .getJSONArray("result").getJSONObject(0)
-            .getJSONObject("meta")
-        val price = meta.getDouble("regularMarketPrice").takeIf { it > 0.0 } ?: return null
+        val meta = result.getJSONObject("meta")
+        // regularMarketPrice can be stale for illiquid ETFs; the last traded close
+        // in the series is more trustworthy when both are available.
+        val closes = result.optJSONObject("indicators")
+            ?.optJSONArray("quote")?.optJSONObject(0)?.optJSONArray("close")
+        val lastClose = closes?.let { arr ->
+            (arr.length() - 1 downTo 0).firstNotNullOfOrNull { i ->
+                arr.optDouble(i, Double.NaN).takeUnless { it.isNaN() }
+            }
+        }
+        val price = (lastClose ?: meta.getDouble("regularMarketPrice")).takeIf { it > 0.0 } ?: return null
         val prev = if (meta.has("chartPreviousClose")) meta.getDouble("chartPreviousClose") else meta.optDouble("previousClose", 0.0)
         YahooQuote(price = price, previousClose = prev.takeIf { it > 0.0 })
     }.getOrNull()
