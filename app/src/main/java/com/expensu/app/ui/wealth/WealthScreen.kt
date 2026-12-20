@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -255,15 +256,27 @@ fun WealthScreen(
                             )
                         }
                     }
-                    OutlinedButton(
-                        onClick = {
-                            editingInvestment = null
-                            showInvestmentSheet = true
-                        },
-                        shape = RoundedCornerShape(14.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text("Add")
+                        IconButton(onClick = { viewModel.refreshPrices() }) {
+                            Icon(
+                                Icons.Rounded.Refresh,
+                                contentDescription = "Refresh prices",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                editingInvestment = null
+                                showInvestmentSheet = true
+                            },
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text("Add")
+                        }
                     }
                 }
             }
@@ -549,6 +562,8 @@ private fun InvestmentEditorSheet(
     var institution by remember { mutableStateOf(initial?.institution ?: "") }
     var invested by remember { mutableStateOf(initial?.investedAmount?.toString() ?: "") }
     var current by remember { mutableStateOf(initial?.currentValue?.toString() ?: "") }
+    var units by remember { mutableStateOf(initial?.units?.toString() ?: "") }
+    var ticker by remember { mutableStateOf(initial?.ticker ?: "") }
     var note by remember { mutableStateOf(initial?.note ?: "") }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -625,6 +640,23 @@ private fun InvestmentEditorSheet(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = units,
+                    onValueChange = { units = it },
+                    label = { Text("Units / Qty") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = ticker,
+                    onValueChange = { ticker = it },
+                    label = { Text("Ticker (stocks, e.g. RELIANCE.NS)") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
             Button(
                 onClick = {
                     val invAmt = MoneyParser.parse(invested) ?: 0.0
@@ -637,6 +669,8 @@ private fun InvestmentEditorSheet(
                                 institution = institution.trim(),
                                 investedAmount = invAmt,
                                 currentValue = curAmt,
+                                units = MoneyParser.parse(units) ?: 0.0,
+                                ticker = ticker.trim().uppercase(),
                                 note = note.trim()
                             )
                         )

@@ -23,6 +23,7 @@ data class InvestmentEntity(
     val interestRate: Double? = null,
     val maturityDate: Long? = null,
     val note: String = "",
+    val ticker: String = "",
     val profileId: Long = 1L,
     val updatedAt: Long = System.currentTimeMillis()
 ) {

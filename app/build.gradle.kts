@@ -125,6 +125,7 @@ dependencies {
 
     // Unit tests
     testImplementation(libs.bundles.unit.testing)
+    testImplementation("org.json:json:20240303")
 
     // Instrumented tests
     androidTestImplementation(libs.androidx.test.ext.junit)

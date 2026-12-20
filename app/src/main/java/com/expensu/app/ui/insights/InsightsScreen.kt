@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -48,7 +51,9 @@ import com.expensu.app.ui.components.CategoryDonutChart
 import com.expensu.app.ui.components.DailySpendBarChart
 import com.expensu.app.ui.theme.expenseColor
 import com.expensu.app.ui.theme.incomeColor
+import com.expensu.app.ui.theme.warningColor
 import com.expensu.app.util.CurrencyFormatter
+import com.expensu.app.util.InsightBrief
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -118,6 +123,24 @@ fun InsightsScreen(
                         shape = CircleShape,
                         modifier = Modifier.fillMaxWidth()
                     )
+                }
+
+                // Offline briefs – actionable insights derived from your own data
+                if (state.briefs.isNotEmpty()) {
+                    item(key = "briefs") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "Briefs",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                items(state.briefs) { brief ->
+                                    InsightBriefCard(brief)
+                                }
+                            }
+                        }
+                    }
                 }
 
                 if (state.searchQuery.isNotBlank()) {
@@ -391,5 +414,42 @@ fun InsightsScreen(
                 .align(Alignment.BottomCenter)
                 .padding(16.dp)
         )
+    }
+}
+
+@Composable
+private fun InsightBriefCard(brief: InsightBrief) {
+    val accent = when (brief.tone) {
+        InsightBrief.Tone.GOOD -> incomeColor()
+        InsightBrief.Tone.WARN -> warningColor()
+        InsightBrief.Tone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = accent.copy(alpha = 0.10f),
+        modifier = Modifier.width(280.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Surface(shape = CircleShape, color = accent, modifier = Modifier.size(8.dp)) {}
+                Text(
+                    text = brief.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = accent
+                )
+            }
+            Text(
+                text = brief.message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
     }
 }

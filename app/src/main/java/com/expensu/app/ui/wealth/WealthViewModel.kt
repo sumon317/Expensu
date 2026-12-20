@@ -10,6 +10,8 @@ import com.expensu.app.data.repository.PlanningRepository
 import com.expensu.app.data.repository.SettingsRepository
 import com.expensu.app.data.repository.TransactionRepository
 import com.expensu.app.data.repository.WealthRepository
+import com.expensu.app.util.MarketDataClient
+import com.expensu.app.util.MarketDataParsers
 import com.expensu.app.util.NetWorthCalc
 import com.expensu.app.util.NetWorthSnapshot
 import com.expensu.app.util.PortfolioCalc
@@ -17,6 +19,7 @@ import com.expensu.app.util.PortfolioSummary
 import com.expensu.app.util.RefundCalc
 import com.expensu.app.util.RefundSummary
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -93,6 +96,60 @@ class WealthViewModel @Inject constructor(
 
     fun deletePolicy(id: Long) {
         viewModelScope.launch { wealthRepo.deletePolicy(id) }
+    }
+
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message
+
+    fun dismissMessage() {
+        _message.value = null
+    }
+
+    /**
+     * Refreshes holding prices from free, reliable feeds: AMFI's official NAV file for
+     * mutual funds (matched by name) and Yahoo Finance quotes for holdings with a ticker.
+     */
+    fun refreshPrices() {
+        val holdings = uiState.value.investments
+        if (holdings.isEmpty()) {
+            _message.value = "Add a holding first"
+            return
+        }
+        viewModelScope.launch {
+            _refreshing.value = true
+            val client = MarketDataClient()
+            var amfi: List<com.expensu.app.util.AmfiNavEntry>? = null
+            var updated = 0
+            var skipped = 0
+            holdings.forEach { inv ->
+                val price = when {
+                    inv.ticker.isNotBlank() -> client.fetchYahooPrice(inv.ticker)
+                    inv.assetType == "Mutual Fund" -> {
+                        val entries = amfi ?: runCatching { client.fetchAmfiNavs() }
+                            .getOrElse { emptyList() }
+                            .also { amfi = it }
+                        MarketDataParsers.bestAmfiMatch(inv.name, entries)?.nav
+                    }
+                    else -> null
+                }
+                if (price != null && inv.units > 0.0) {
+                    wealthRepo.upsertInvestment(
+                        inv.copy(
+                            currentValue = price * inv.units,
+                            updatedAt = System.currentTimeMillis()
+                        )
+                    )
+                    updated++
+                } else {
+                    skipped++
+                }
+            }
+            _refreshing.value = false
+            _message.value = "Prices refreshed: $updated updated" +
+                if (skipped > 0) " · $skipped skipped (no ticker or match)" else ""
+        }
     }
 
     private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)

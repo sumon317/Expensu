@@ -16,6 +16,8 @@ import com.expensu.app.ui.components.CategorySlice
 import com.expensu.app.ui.components.DailyBarPoint
 import com.expensu.app.ui.theme.ExpensuChartColors
 import com.expensu.app.util.BudgetPeriodCalc
+import com.expensu.app.util.InsightBrief
+import com.expensu.app.util.InsightEngine
 import com.expensu.app.util.NetWorthCalc
 import com.expensu.app.util.PdfReportData
 import com.expensu.app.util.PdfReportExporter
@@ -62,7 +64,8 @@ data class InsightsUiState(
     val last7Days: List<DailyBarPoint> = emptyList(),
     val topCategoryName: String? = null,
     val monthlyTrimSavings: Double = 0.0,
-    val totalGroupSpendAllGroups: Double = 0.0
+    val totalGroupSpendAllGroups: Double = 0.0,
+    val briefs: List<InsightBrief> = emptyList()
 )
 
 @HiltViewModel
@@ -198,6 +201,18 @@ class InsightsViewModel @Inject constructor(
             ((1f - summary.usedFraction).coerceIn(0f, 1f) * 100f).toInt()
         } else 100
 
+        val briefs = InsightEngine.build(
+            totalSpent = totalSpent,
+            prevSpent = prevSpent,
+            totalIncome = income,
+            totalBudget = summary.totalBudget,
+            dailyAverage = summary.dailyAverage,
+            dailySafeToSpend = summary.dailySafeToSpend,
+            topCategory = topCat?.let { it.category to it.amount },
+            expenseCount = expenses.size,
+            currencyCode = settings.currencyCode
+        )
+
         InsightsUiState(
             currencyCode = settings.currencyCode,
             periodName = active?.name ?: "Monthly",
@@ -218,7 +233,8 @@ class InsightsViewModel @Inject constructor(
             last7Days = last7,
             topCategoryName = topCat?.category,
             monthlyTrimSavings = (topCat?.amount ?: 0.0) * 0.15,
-            totalGroupSpendAllGroups = groupExpenses.filter { !it.isSettlement }.sumOf { it.amountPrimary }
+            totalGroupSpendAllGroups = groupExpenses.filter { !it.isSettlement }.sumOf { it.amountPrimary },
+            briefs = briefs
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InsightsUiState())
 
