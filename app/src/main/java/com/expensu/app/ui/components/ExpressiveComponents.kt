@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.expensu.app.ui.theme.ExpensuChartColors
 import com.expensu.app.ui.theme.expenseColor
 import com.expensu.app.ui.theme.incomeColor
@@ -194,8 +195,10 @@ fun LiquidBudgetHeroCard(
                 ) {
                     Column {
                         Text(
-                            text = periodTitle,
-                            style = MaterialTheme.typography.labelLarge,
+                            text = periodTitle.uppercase(),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.2.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
@@ -211,7 +214,12 @@ fun LiquidBudgetHeroCard(
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = CurrencyFormatter.format(summary.remainingBudget, currencyCode),
-                            style = MaterialTheme.typography.displayMedium,
+                            style = MaterialTheme.typography.displayLarge.copy(
+                                fontSize = 50.sp,
+                                lineHeight = 54.sp,
+                                letterSpacing = (-1.6).sp
+                            ),
+                            fontWeight = FontWeight.Black,
                             color = if (summary.remainingBudget < 0.0) expenseColor() else MaterialTheme.colorScheme.onSurface
                         )
                         Text(
@@ -226,19 +234,19 @@ fun LiquidBudgetHeroCard(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         MiniStatPill(
-                            label = "Safe today",
+                            label = "Safe",
                             value = CurrencyFormatter.format(summary.todayRemaining, currencyCode),
                             accent = if (summary.todayRemaining < 0) expenseColor() else MaterialTheme.colorScheme.primary,
                             modifier = Modifier.weight(1f)
                         )
                         MiniStatPill(
-                            label = "Daily limit",
+                            label = "Daily",
                             value = CurrencyFormatter.format(summary.dailySafeToSpend, currencyCode),
                             accent = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f)
                         )
                         MiniStatPill(
-                            label = "Spent today",
+                            label = "Spent",
                             value = CurrencyFormatter.format(summary.spentToday, currencyCode),
                             accent = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f)
@@ -248,7 +256,12 @@ fun LiquidBudgetHeroCard(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = CurrencyFormatter.format(summary.totalSpent, currencyCode),
-                            style = MaterialTheme.typography.displayMedium,
+                            style = MaterialTheme.typography.displayLarge.copy(
+                                fontSize = 50.sp,
+                                lineHeight = 54.sp,
+                                letterSpacing = (-1.6).sp
+                            ),
+                            fontWeight = FontWeight.Black,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
@@ -277,20 +290,22 @@ fun MiniStatPill(
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(
-                text = label,
+                text = label.uppercase(),
                 style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.5.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.ExtraBold,
                 color = accent,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
