@@ -103,6 +103,10 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setSortOrder(order: String) {
+        viewModelScope.launch { settingsRepo.setTxSortOrder(order) }
+    }
+
     fun selectProfile(profile: ProfileEntity) {
         viewModelScope.launch {
             settingsRepo.setActiveProfileId(profile.id)

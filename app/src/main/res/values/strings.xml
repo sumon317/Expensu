@@ -5,4 +5,5 @@
     <string name="widget_quick_add_desc">One-tap add expense shortcut</string>
     <string name="widget_recent_desc">Your latest transactions</string>
     <string name="widget_bills_desc">The next bill or card payment due</string>
+    <string name="widget_goal_desc">Progress toward your top savings goal</string>
 </resources>

@@ -191,5 +191,13 @@ object DbMigrations {
         }
     }
 
-    val ALL = arrayOf(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+    /** v9 adds credit-card / EMI installment tracking to recurring bills. */
+    val MIGRATION_8_9 = object : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `recurring_bills` ADD COLUMN `installmentMonths` INTEGER")
+            db.execSQL("ALTER TABLE `recurring_bills` ADD COLUMN `installmentPaid` INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    val ALL = arrayOf(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
 }

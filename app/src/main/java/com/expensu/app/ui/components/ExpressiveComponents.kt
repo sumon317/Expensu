@@ -542,3 +542,115 @@ fun EmptyStateCard(
         }
     }
 }
+
+data class FlowTarget(val label: String, val amount: Double, val color: Color)
+
+/**
+ * Sankey-style money flow: one source on the left splitting into categories
+ * (and kept savings) on the right, with a compact legend below.
+ */
+@Composable
+fun MoneyFlowChart(
+    income: Double,
+    categories: List<CategorySlice>,
+    currencyCode: String,
+    modifier: Modifier = Modifier
+) {
+    if (categories.isEmpty()) return
+    val totalSpent = categories.sumOf { it.amount }
+    val kept = (income - totalSpent).coerceAtLeast(0.0)
+    val sourceAmount = if (income > 0.0) maxOf(income, totalSpent) else totalSpent
+    if (sourceAmount <= 0.0) return
+    val sourceLabel = if (income > 0.0) "Income" else "Spent"
+    val sourceColor = if (income > 0.0) incomeColor() else MaterialTheme.colorScheme.primary
+    val targets = buildList {
+        categories.sortedByDescending { it.amount }.forEach { add(FlowTarget(it.category, it.amount, it.color)) }
+        if (kept > 0.01) add(FlowTarget("Kept", kept, MaterialTheme.colorScheme.primary))
+    }
+
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(150.dp)
+        ) {
+            val gap = 4.dp.toPx()
+            val nodeW = 10.dp.toPx()
+            val pad = 2.dp.toPx()
+            val h = size.height - pad * 2
+            val x1 = size.width - nodeW
+            val available = h - gap * (targets.size - 1)
+            val raw = targets.map { ((it.amount / sourceAmount) * available).toFloat() }
+            val sumRaw = raw.sum().takeIf { it > 0f } ?: 1f
+            val scale = if (sumRaw > available) available / sumRaw else 1f
+            var y = pad
+            targets.forEachIndexed { i, t ->
+                val hh = (raw[i] * scale).coerceAtLeast(2.dp.toPx())
+                val top = y
+                val bottom = y + hh
+                val srcTop = pad
+                val srcBottom = pad + h
+                val path = Path().apply {
+                    moveTo(nodeW, srcTop)
+                    val cx = (nodeW + x1) / 2
+                    cubicTo(cx, srcTop, cx, top, x1, top)
+                    lineTo(x1, bottom)
+                    cubicTo(cx, bottom, cx, srcBottom, nodeW, srcBottom)
+                    close()
+                }
+                drawPath(path, color = t.color.copy(alpha = 0.22f))
+                drawRoundRect(
+                    color = t.color,
+                    topLeft = Offset(x1, top),
+                    size = Size(nodeW, hh),
+                    cornerRadius = CornerRadius(nodeW / 2)
+                )
+                y += hh + gap
+            }
+            drawRoundRect(
+                color = sourceColor,
+                topLeft = Offset(0f, pad),
+                size = Size(nodeW, h),
+                cornerRadius = CornerRadius(nodeW / 2)
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = sourceLabel.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = CurrencyFormatter.format(if (income > 0.0) income else totalSpent, currencyCode),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        targets.take(5).forEach { t ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(shape = CircleShape, color = t.color, modifier = Modifier.size(8.dp)) {}
+                    Text(t.label, style = MaterialTheme.typography.bodySmall)
+                }
+                Text(
+                    CurrencyFormatter.formatCompact(t.amount, currencyCode),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}

@@ -66,6 +66,7 @@ class RecurringViewModel @Inject constructor(
         autoPost: Boolean,
         creditLimit: Double?,
         dueDay: Int?,
+        installmentMonths: Int? = null,
         editingId: Long? = null
     ) {
         viewModelScope.launch {
@@ -85,7 +86,8 @@ class RecurringViewModel @Inject constructor(
                     anchorDate = anchor,
                     autoPost = autoPost,
                     creditLimit = creditLimit,
-                    dueDay = dueDay
+                    dueDay = dueDay,
+                    installmentMonths = installmentMonths
                 )
             )
         }
@@ -94,6 +96,17 @@ class RecurringViewModel @Inject constructor(
     fun payNow(bill: RecurringBillEntity, overrideAmount: Double? = null) {
         viewModelScope.launch {
             recurringRepo.recordBillPayment(bill, overrideAmount)
+            // Advance installment plans and close them when fully paid.
+            val months = bill.installmentMonths
+            if (months != null) {
+                val paid = (bill.installmentPaid + 1).coerceAtMost(months)
+                recurringRepo.upsert(
+                    bill.copy(
+                        installmentPaid = paid,
+                        isActive = paid < months
+                    )
+                )
+            }
         }
     }
 

@@ -422,6 +422,29 @@ fun SettingsScreen(
                                 }
                             }
 
+                            Text(
+                                "Transaction order",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(
+                                    listOf(
+                                        "date_desc" to "Newest",
+                                        "date_asc" to "Oldest",
+                                        "amount_desc" to "Highest",
+                                        "amount_asc" to "Lowest"
+                                    )
+                                ) { (key, label) ->
+                                    FilterChip(
+                                        selected = settings.txSortOrder == key,
+                                        onClick = { viewModel.setSortOrder(key) },
+                                        label = { Text(label) },
+                                        shape = CircleShape
+                                    )
+                                }
+                            }
+
                             OutlinedTextField(
                                 value = nameInput,
                                 onValueChange = {

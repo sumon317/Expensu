@@ -16,7 +16,10 @@ data class WidgetSnapshot(
     val netGroupBalance: Double = 0.0,
     val activeGroupCount: Int = 0,
     val recentTransactions: List<String> = emptyList(),
-    val nextBill: String = ""
+    val nextBill: String = "",
+    val goalName: String = "",
+    val goalSaved: Double = 0.0,
+    val goalTarget: Double = 0.0
 )
 
 object WidgetSnapshotStore {
@@ -35,6 +38,9 @@ object WidgetSnapshotStore {
             .putInt("activeGroupCount", snapshot.activeGroupCount)
             .putString("recentTransactions", snapshot.recentTransactions.joinToString("\n"))
             .putString("nextBill", snapshot.nextBill)
+            .putString("goalName", snapshot.goalName)
+            .putLong("goalSaved", snapshot.goalSaved.toRawBits())
+            .putLong("goalTarget", snapshot.goalTarget.toRawBits())
             .apply()
         return true
     }
@@ -56,7 +62,10 @@ object WidgetSnapshotStore {
             activeGroupCount = prefs.getInt("activeGroupCount", 0),
             recentTransactions = prefs.getString("recentTransactions", "")
                 ?.split("\n")?.filter { it.isNotBlank() } ?: emptyList(),
-            nextBill = prefs.getString("nextBill", "") ?: ""
+            nextBill = prefs.getString("nextBill", "") ?: "",
+            goalName = prefs.getString("goalName", "") ?: "",
+            goalSaved = double("goalSaved", 0.0),
+            goalTarget = double("goalTarget", 0.0)
         )
     }
 }

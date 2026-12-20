@@ -29,7 +29,8 @@ data class AppSettings(
     val dailyReminderHour: Int = 21,
     val dailyReminderMinute: Int = 0,
     val biometricLockEnabled: Boolean = false,
-    val activeProfileId: Long = 1L
+    val activeProfileId: Long = 1L,
+    val txSortOrder: String = "date_desc"
 )
 
 /** IDs of every row created by [com.expensu.app.data.local.seed.DemoDataSeeder]. */
@@ -70,6 +71,7 @@ class SettingsRepository @Inject constructor(
         val DAILY_REMINDER_MINUTE = intPreferencesKey("daily_reminder_minute")
         val BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock_enabled")
         val ACTIVE_PROFILE_ID = longPreferencesKey("active_profile_id")
+        val TX_SORT = stringPreferencesKey("tx_sort_order")
         val DEMO_TX_IDS = stringPreferencesKey("demo_transaction_ids")
         val DEMO_BILL_IDS = stringPreferencesKey("demo_bill_ids")
         val DEMO_GROUP_IDS = stringPreferencesKey("demo_group_ids")
@@ -96,7 +98,8 @@ class SettingsRepository @Inject constructor(
             dailyReminderHour = prefs[Keys.DAILY_REMINDER_HOUR] ?: 21,
             dailyReminderMinute = prefs[Keys.DAILY_REMINDER_MINUTE] ?: 0,
             biometricLockEnabled = prefs[Keys.BIOMETRIC_LOCK] ?: false,
-            activeProfileId = prefs[Keys.ACTIVE_PROFILE_ID] ?: 1L
+            activeProfileId = prefs[Keys.ACTIVE_PROFILE_ID] ?: 1L,
+            txSortOrder = prefs[Keys.TX_SORT] ?: "date_desc"
         )
     }
 
@@ -141,6 +144,10 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setActiveProfileId(profileId: Long) {
         context.dataStore.edit { it[Keys.ACTIVE_PROFILE_ID] = profileId }
+    }
+
+    suspend fun setTxSortOrder(order: String) {
+        context.dataStore.edit { it[Keys.TX_SORT] = order }
     }
 
     suspend fun setDemoIds(ids: DemoIds) {

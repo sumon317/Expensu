@@ -27,5 +27,12 @@ data class RecurringBillEntity(
     val isActive: Boolean = true,
     val creditLimit: Double? = null,
     val statementDay: Int? = null,
-    val dueDay: Int? = null
-)
+    val dueDay: Int? = null,
+    /** For EMI / card installments: total number of monthly parts. */
+    val installmentMonths: Int? = null,
+    /** How many installment parts have been paid so far. */
+    val installmentPaid: Int = 0
+) {
+    val installmentRemaining: Int?
+        get() = installmentMonths?.let { (it - installmentPaid).coerceAtLeast(0) }
+}

@@ -4,9 +4,11 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expensu.app.data.local.entity.BudgetPeriodEntity
+import com.expensu.app.data.local.entity.SavingsGoalEntity
 import com.expensu.app.data.local.entity.RecurringBillEntity
 import com.expensu.app.data.local.entity.TransactionEntity
 import com.expensu.app.data.repository.BudgetRepository
+import com.expensu.app.data.repository.PlanningRepository
 import com.expensu.app.data.repository.RecurringRepository
 import com.expensu.app.data.repository.SettingsRepository
 import com.expensu.app.data.repository.SplitGroupRepository
@@ -60,6 +62,7 @@ data class DashboardUiState(
     val filter: TxFilter = TxFilter.ALL,
     val searchQuery: String = "",
     val upcomingBill: UpcomingBillBanner? = null,
+    val primaryGoal: SavingsGoalEntity? = null,
     val netGroupBalance: Double = 0.0,
     val activeGroupCount: Int = 0
 )
@@ -70,6 +73,7 @@ class DashboardViewModel @Inject constructor(
     private val budgetRepo: BudgetRepository,
     private val recurringRepo: RecurringRepository,
     private val groupRepo: SplitGroupRepository,
+    private val planningRepo: PlanningRepository,
     settingsRepo: SettingsRepository,
     @param:ApplicationContext private val appContext: Context
 ) : ViewModel() {
@@ -91,7 +95,7 @@ class DashboardViewModel @Inject constructor(
         recurringRepo.observeAll(),
         settingsRepo.settingsFlow
     ) { txs, active, allPeriods, bills, settings ->
-        PersonalBundle(txs, active, allPeriods, bills, settings.currencyCode)
+        PersonalBundle(txs, active, allPeriods, bills, settings.currencyCode, settings.txSortOrder)
     }
 
     private val groupMetaFlow = combine(
@@ -132,8 +136,9 @@ class DashboardViewModel @Inject constructor(
         basePersonalFlow,
         groupMetaFlow,
         filterFlow,
-        searchFlow
-    ) { personal, (groupCount, netGroup), filter, query ->
+        searchFlow,
+        planningRepo.observeGoals()
+    ) { personal, (groupCount, netGroup), filter, query, goals ->
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
@@ -197,17 +202,25 @@ class DashboardViewModel @Inject constructor(
             typeOk && queryOk
         }
 
+        val sorted = when (personal.sortOrder) {
+            "date_asc" -> filtered.sortedBy { it.date }
+            "amount_desc" -> filtered.sortedByDescending { it.amount }
+            "amount_asc" -> filtered.sortedBy { it.amount }
+            else -> filtered.sortedByDescending { it.date }
+        }
+
         DashboardUiState(
             currencyCode = personal.currencyCode,
             activePeriod = active,
             allPeriods = personal.allPeriods,
             periodSummary = summary,
-            transactions = filtered,
+            transactions = sorted,
             filter = filter,
             searchQuery = query,
             upcomingBill = upcoming,
             netGroupBalance = netGroup,
-            activeGroupCount = groupCount
+            activeGroupCount = groupCount,
+            primaryGoal = goals.firstOrNull { !it.isCompleted }
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardUiState())
 
@@ -229,7 +242,10 @@ class DashboardViewModel @Inject constructor(
                     },
                     nextBill = s.upcomingBill?.let { b ->
                         "${b.bill.title} · ${if (b.daysLeft <= 0) "due" else "in ${b.daysLeft}d"} · ${CurrencyFormatter.format(b.bill.amount, s.currencyCode)}"
-                    } ?: ""
+                    } ?: "",
+                    goalName = s.primaryGoal?.name ?: "",
+                    goalSaved = s.primaryGoal?.savedAmount ?: 0.0,
+                    goalTarget = s.primaryGoal?.targetAmount ?: 0.0
                 )
                 if (WidgetSnapshotStore.save(appContext, snapshot)) {
                     WidgetRenderer.updateAll(appContext)
@@ -276,6 +292,7 @@ class DashboardViewModel @Inject constructor(
         val activePeriod: BudgetPeriodEntity?,
         val allPeriods: List<BudgetPeriodEntity>,
         val bills: List<RecurringBillEntity>,
-        val currencyCode: String
+        val currencyCode: String,
+        val sortOrder: String = "date_desc"
     )
 }

@@ -64,6 +64,16 @@ class BillsWidgetProvider : AppWidgetProvider() {
     }
 }
 
+class GoalWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ) {
+        appWidgetIds.forEach { WidgetRenderer.renderGoal(context, appWidgetManager, it) }
+    }
+}
+
 object WidgetRenderer {
 
     fun updateAll(context: Context) {
@@ -73,7 +83,8 @@ object WidgetRenderer {
             BudgetWidgetProvider::class.java,
             QuickAddWidgetProvider::class.java,
             RecentWidgetProvider::class.java,
-            BillsWidgetProvider::class.java
+            BillsWidgetProvider::class.java,
+            GoalWidgetProvider::class.java
         ).forEach { provider ->
             val ids = manager.getAppWidgetIds(ComponentName(context, provider))
             ids.forEach { id ->
@@ -82,6 +93,7 @@ object WidgetRenderer {
                     BudgetWidgetProvider::class.java -> renderBudget(context, manager, id)
                     RecentWidgetProvider::class.java -> renderRecent(context, manager, id)
                     BillsWidgetProvider::class.java -> renderBills(context, manager, id)
+                    GoalWidgetProvider::class.java -> renderGoal(context, manager, id)
                     else -> renderQuickAdd(context, manager, id)
                 }
             }
@@ -177,6 +189,30 @@ object WidgetRenderer {
             snapshot.nextBill.ifBlank { "No upcoming bills" }
         )
         views.setOnClickPendingIntent(R.id.widget_root, openApp(context, 50, route = "recurring"))
+        manager.updateAppWidget(widgetId, views)
+    }
+
+    internal fun renderGoal(context: Context, manager: AppWidgetManager, widgetId: Int) {
+        val snapshot = WidgetSnapshotStore.read(context)
+        val views = RemoteViews(context.packageName, R.layout.widget_goal)
+        val hasGoal = snapshot.goalName.isNotBlank() && snapshot.goalTarget > 0.0
+        views.setTextViewText(
+            R.id.widget_goal_name,
+            if (hasGoal) snapshot.goalName else "No active goal"
+        )
+        val pct = if (hasGoal) {
+            ((snapshot.goalSaved / snapshot.goalTarget) * 100).coerceIn(0.0, 100.0).roundToInt()
+        } else 0
+        views.setProgressBar(R.id.widget_goal_progress, 100, pct, false)
+        views.setTextViewText(
+            R.id.widget_goal_amounts,
+            if (hasGoal) {
+                "$pct% · ${CurrencyFormatter.formatCompact(snapshot.goalSaved, snapshot.currencyCode)} of ${CurrencyFormatter.formatCompact(snapshot.goalTarget, snapshot.currencyCode)}"
+            } else {
+                "Set a goal in Wealth"
+            }
+        )
+        views.setOnClickPendingIntent(R.id.widget_root, openApp(context, 60, route = "goals_budgets"))
         manager.updateAppWidget(widgetId, views)
     }
 

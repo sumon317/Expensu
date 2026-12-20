@@ -321,6 +321,14 @@ fun RecurringScreen(
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
+                            bill.installmentMonths?.let { months ->
+                                Text(
+                                    text = "${bill.installmentPaid}/$months",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                             TextButton(onClick = { viewModel.payNow(bill) }) {
                                 Text("Log")
                             }
@@ -338,8 +346,8 @@ fun RecurringScreen(
         AddBillOrCardSheet(
             currencyCode = state.currencyCode,
             onDismiss = { showAddSheet = false },
-            onSave = { title, kind, amount, cat, freq, autoPost, limit, dueDay ->
-                viewModel.saveBill(title, kind, amount, cat, freq, autoPost, limit, dueDay)
+            onSave = { title, kind, amount, cat, freq, autoPost, limit, dueDay, months ->
+                viewModel.saveBill(title, kind, amount, cat, freq, autoPost, limit, dueDay, months)
                 showAddSheet = false
             }
         )
@@ -351,7 +359,7 @@ fun RecurringScreen(
 private fun AddBillOrCardSheet(
     currencyCode: String,
     onDismiss: () -> Unit,
-    onSave: (String, String, Double, String, String, Boolean, Double?, Int?) -> Unit
+    onSave: (String, String, Double, String, String, Boolean, Double?, Int?, Int?) -> Unit
 ) {
     var kind by remember { mutableStateOf("subscription") }
     var title by remember { mutableStateOf("") }
@@ -361,6 +369,7 @@ private fun AddBillOrCardSheet(
     var autoPost by remember { mutableStateOf(true) }
     var limitText by remember { mutableStateOf("") }
     var dueDayText by remember { mutableStateOf("15") }
+    var monthsText by remember { mutableStateOf("") }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -424,6 +433,15 @@ private fun AddBillOrCardSheet(
                         modifier = Modifier.weight(1.3f)
                     )
                 }
+                OutlinedTextField(
+                    value = monthsText,
+                    onValueChange = { monthsText = it },
+                    label = { Text("Installment months (opt, e.g. 12)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
             } else {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(
@@ -465,7 +483,8 @@ private fun AddBillOrCardSheet(
                         val amt = MoneyParser.parse(amountText) ?: 0.0
                         val limit = MoneyParser.parse(limitText)
                         val day = dueDayText.toIntOrNull()?.coerceIn(1, 31)
-                        onSave(title, kind, amt, category, frequency, autoPost, limit, day)
+                        val months = monthsText.toIntOrNull()?.takeIf { it > 0 }
+                        onSave(title, kind, amt, category, frequency, autoPost, limit, day, months)
                     },
                     enabled = title.isNotBlank(),
                     shape = CircleShape

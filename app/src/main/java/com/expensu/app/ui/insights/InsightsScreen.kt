@@ -48,6 +48,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expensu.app.ui.components.CategoryAvatar
 import com.expensu.app.ui.components.CategoryDonutChart
+import com.expensu.app.ui.components.MoneyFlowChart
 import com.expensu.app.ui.components.DailySpendBarChart
 import com.expensu.app.ui.theme.expenseColor
 import com.expensu.app.ui.theme.incomeColor
@@ -370,6 +371,34 @@ fun InsightsScreen(
                                     currencyCode = state.currencyCode,
                                     centerLabel = "Spent",
                                     centerValue = CurrencyFormatter.formatCompact(state.totalSpent, state.currencyCode)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Money flow: income -> categories (+ kept) as a Sankey-style graph
+                if (state.categorySlices.isNotEmpty()) {
+                    item(key = "money_flow") {
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    "Money Flow",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                MoneyFlowChart(
+                                    income = state.totalIncome,
+                                    categories = state.categorySlices,
+                                    currencyCode = state.currencyCode,
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                             }
                         }
