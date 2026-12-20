@@ -38,11 +38,20 @@ data class DemoIds(
     val billIds: List<Long> = emptyList(),
     val groupIds: List<Long> = emptyList(),
     val budgetIds: List<Long> = emptyList(),
-    val accountIds: List<Long> = emptyList()
+    val accountIds: List<Long> = emptyList(),
+    val profileIds: List<Long> = emptyList(),
+    val categoryBudgetIds: List<Long> = emptyList(),
+    val goalIds: List<Long> = emptyList(),
+    val loanIds: List<Long> = emptyList(),
+    val templateIds: List<Long> = emptyList(),
+    val investmentIds: List<Long> = emptyList(),
+    val policyIds: List<Long> = emptyList()
 ) {
     val isEmpty: Boolean
         get() = transactionIds.isEmpty() && billIds.isEmpty() && groupIds.isEmpty() &&
-            budgetIds.isEmpty() && accountIds.isEmpty()
+            budgetIds.isEmpty() && accountIds.isEmpty() && profileIds.isEmpty() &&
+            categoryBudgetIds.isEmpty() && goalIds.isEmpty() && loanIds.isEmpty() &&
+            templateIds.isEmpty() && investmentIds.isEmpty() && policyIds.isEmpty()
 }
 
 @Singleton
@@ -66,6 +75,13 @@ class SettingsRepository @Inject constructor(
         val DEMO_GROUP_IDS = stringPreferencesKey("demo_group_ids")
         val DEMO_BUDGET_IDS = stringPreferencesKey("demo_budget_ids")
         val DEMO_ACCOUNT_IDS = stringPreferencesKey("demo_account_ids")
+        val DEMO_PROFILE_IDS = stringPreferencesKey("demo_profile_ids")
+        val DEMO_CAT_BUDGET_IDS = stringPreferencesKey("demo_cat_budget_ids")
+        val DEMO_GOAL_IDS = stringPreferencesKey("demo_goal_ids")
+        val DEMO_LOAN_IDS = stringPreferencesKey("demo_loan_ids")
+        val DEMO_TEMPLATE_IDS = stringPreferencesKey("demo_template_ids")
+        val DEMO_INVESTMENT_IDS = stringPreferencesKey("demo_investment_ids")
+        val DEMO_POLICY_IDS = stringPreferencesKey("demo_policy_ids")
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -134,6 +150,13 @@ class SettingsRepository @Inject constructor(
             prefs[Keys.DEMO_GROUP_IDS] = ids.groupIds.joinToString(",")
             prefs[Keys.DEMO_BUDGET_IDS] = ids.budgetIds.joinToString(",")
             prefs[Keys.DEMO_ACCOUNT_IDS] = ids.accountIds.joinToString(",")
+            prefs[Keys.DEMO_PROFILE_IDS] = ids.profileIds.joinToString(",")
+            prefs[Keys.DEMO_CAT_BUDGET_IDS] = ids.categoryBudgetIds.joinToString(",")
+            prefs[Keys.DEMO_GOAL_IDS] = ids.goalIds.joinToString(",")
+            prefs[Keys.DEMO_LOAN_IDS] = ids.loanIds.joinToString(",")
+            prefs[Keys.DEMO_TEMPLATE_IDS] = ids.templateIds.joinToString(",")
+            prefs[Keys.DEMO_INVESTMENT_IDS] = ids.investmentIds.joinToString(",")
+            prefs[Keys.DEMO_POLICY_IDS] = ids.policyIds.joinToString(",")
         }
     }
 
@@ -146,7 +169,14 @@ class SettingsRepository @Inject constructor(
             billIds = parse(Keys.DEMO_BILL_IDS),
             groupIds = parse(Keys.DEMO_GROUP_IDS),
             budgetIds = parse(Keys.DEMO_BUDGET_IDS),
-            accountIds = parse(Keys.DEMO_ACCOUNT_IDS)
+            accountIds = parse(Keys.DEMO_ACCOUNT_IDS),
+            profileIds = parse(Keys.DEMO_PROFILE_IDS),
+            categoryBudgetIds = parse(Keys.DEMO_CAT_BUDGET_IDS),
+            goalIds = parse(Keys.DEMO_GOAL_IDS),
+            loanIds = parse(Keys.DEMO_LOAN_IDS),
+            templateIds = parse(Keys.DEMO_TEMPLATE_IDS),
+            investmentIds = parse(Keys.DEMO_INVESTMENT_IDS),
+            policyIds = parse(Keys.DEMO_POLICY_IDS)
         )
     }
 
@@ -157,6 +187,13 @@ class SettingsRepository @Inject constructor(
             prefs.remove(Keys.DEMO_GROUP_IDS)
             prefs.remove(Keys.DEMO_BUDGET_IDS)
             prefs.remove(Keys.DEMO_ACCOUNT_IDS)
+            prefs.remove(Keys.DEMO_PROFILE_IDS)
+            prefs.remove(Keys.DEMO_CAT_BUDGET_IDS)
+            prefs.remove(Keys.DEMO_GOAL_IDS)
+            prefs.remove(Keys.DEMO_LOAN_IDS)
+            prefs.remove(Keys.DEMO_TEMPLATE_IDS)
+            prefs.remove(Keys.DEMO_INVESTMENT_IDS)
+            prefs.remove(Keys.DEMO_POLICY_IDS)
         }
     }
 }
