@@ -150,13 +150,16 @@ class MarketDataClient {
 
     suspend fun fetchYahooPrice(symbol: String): Double? = fetchYahooQuote(symbol)?.price
 
-    /** One year of daily closes for the chart on the holding detail page. */
-    suspend fun fetchYahooHistory(symbol: String, range: String = "1y"): List<Pair<Long, Double>> =
-        withContext(Dispatchers.IO) {
-            val clean = symbol.trim().uppercase()
-            if (clean.isEmpty()) return@withContext emptyList()
-            MarketDataParsers.parseYahooHistory(get("$YAHOO_URL/$clean?interval=1d&range=$range"))
-        }
+    /** Historical closes for the holding chart; range/interval follow Yahoo's API (e.g. 1d/5m, 5y/1wk). */
+    suspend fun fetchYahooHistory(
+        symbol: String,
+        range: String = "1y",
+        interval: String = "1d"
+    ): List<Pair<Long, Double>> = withContext(Dispatchers.IO) {
+        val clean = symbol.trim().uppercase()
+        if (clean.isEmpty()) return@withContext emptyList()
+        MarketDataParsers.parseYahooHistory(get("$YAHOO_URL/$clean?interval=$interval&range=$range"))
+    }
 
     /** Free-text search across stocks/ETFs (Yahoo) and mutual funds (AMFI). */
     suspend fun searchHoldings(query: String, amfi: List<AmfiNavEntry>): List<HoldingSuggestion> =

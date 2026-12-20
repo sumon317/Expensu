@@ -34,8 +34,28 @@ class InvestmentDetailViewModel @Inject constructor(
         .map { it.currencyCode }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "INR")
 
+    data class ChartRange(val label: String, val range: String, val interval: String)
+
+    val chartRanges: List<ChartRange> = listOf(
+        ChartRange("Today", "1d", "5m"),
+        ChartRange("1M", "1mo", "1d"),
+        ChartRange("3M", "3mo", "1d"),
+        ChartRange("6M", "6mo", "1d"),
+        ChartRange("1Y", "1y", "1d"),
+        ChartRange("5Y", "5y", "1wk")
+    )
+
+    private val _selectedRange = MutableStateFlow(chartRanges[4])
+    val selectedRange: StateFlow<ChartRange> = _selectedRange
+
     private val _history = MutableStateFlow<List<Pair<Long, Double>>>(emptyList())
     val history: StateFlow<List<Pair<Long, Double>>> = _history
+
+    private val _loadingHistory = MutableStateFlow(false)
+    val loadingHistory: StateFlow<Boolean> = _loadingHistory
+
+    private val historyCache = mutableMapOf<String, List<Pair<Long, Double>>>()
+    private var historyJob: kotlinx.coroutines.Job? = null
 
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing
@@ -46,10 +66,31 @@ class InvestmentDetailViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val inv = investment.filterNotNull().first()
-            if (inv.ticker.isNotBlank()) {
-                _history.value = runCatching { MarketDataClient().fetchYahooHistory(inv.ticker) }
-                    .getOrElse { emptyList() }
-            }
+            if (inv.ticker.isNotBlank()) loadHistory()
+        }
+    }
+
+    fun selectRange(range: ChartRange) {
+        if (_selectedRange.value == range) return
+        _selectedRange.value = range
+        historyCache[range.label]?.let {
+            _history.value = it
+        } ?: loadHistory()
+    }
+
+    private fun loadHistory() {
+        val inv = investment.value ?: return
+        if (inv.ticker.isBlank()) return
+        val range = _selectedRange.value
+        historyJob?.cancel()
+        historyJob = viewModelScope.launch {
+            _loadingHistory.value = true
+            val data = runCatching {
+                MarketDataClient().fetchYahooHistory(inv.ticker, range.range, range.interval)
+            }.getOrElse { emptyList() }
+            historyCache[range.label] = data
+            if (_selectedRange.value == range) _history.value = data
+            _loadingHistory.value = false
         }
     }
 

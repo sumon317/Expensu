@@ -1,6 +1,7 @@
 package com.expensu.app.ui.wealth
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -67,6 +69,8 @@ fun InvestmentDetailScreen(
 ) {
     val inv by viewModel.investment.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
+    val selectedRange by viewModel.selectedRange.collectAsStateWithLifecycle()
+    val loadingHistory by viewModel.loadingHistory.collectAsStateWithLifecycle()
     val currency by viewModel.currencyCode.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
@@ -175,7 +179,7 @@ fun InvestmentDetailScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Price · last 1 year",
+                            text = "Price · ${selectedRange.label}",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -185,18 +189,42 @@ fun InvestmentDetailScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    PriceLineChart(
-                        values = history.map { it.second },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(150.dp)
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                    ) {
+                        viewModel.chartRanges.forEach { r ->
+                            FilterChip(
+                                selected = r == selectedRange,
+                                onClick = { viewModel.selectRange(r) },
+                                label = { Text(r.label) }
+                            )
+                        }
+                    }
+                    if (loadingHistory) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(150.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                        }
+                    } else {
+                        PriceLineChart(
+                            values = history.map { it.second },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(150.dp)
+                        )
+                    }
                     if (history.size >= 2) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            val fmt = remember { SimpleDateFormat("d MMM yy", Locale.US) }
+                            val pattern = if (selectedRange.label == "Today") "h:mm a" else "d MMM yy"
+                            val fmt = remember(pattern) { SimpleDateFormat(pattern, Locale.US) }
                             Text(fmt.format(Date(history.first().first * 1000)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(fmt.format(Date(history.last().first * 1000)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
