@@ -20,6 +20,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Tag pushes need full history: shallow fetch of a bare commit SHA fails.
+          fetch-depth: 0
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
