@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import com.expensu.app.data.local.entity.TransactionEntity
 import kotlinx.coroutines.flow.Flow
@@ -55,4 +56,11 @@ interface TransactionDao {
 
     @Query("DELETE FROM transactions")
     suspend fun deleteAll()
+
+    /** Applies a refund as one atomic unit: update the original and insert the refund row. */
+    @Transaction
+    suspend fun applyRefund(original: TransactionEntity, refund: TransactionEntity) {
+        update(original)
+        upsert(refund)
+    }
 }

@@ -38,12 +38,13 @@ class TransactionRepository @Inject constructor(
 
     suspend fun recordRefund(originalTxId: Long, refundAmount: Double, note: String = "") {
         val orig = dao.getById(originalTxId) ?: return
+        if (orig.type != "expense" || orig.refundOfTransactionId != null) return
         val remaining = (orig.amount - orig.refundedAmount).coerceAtLeast(0.0)
         val effectiveAmount = refundAmount.coerceAtMost(remaining)
-        if (effectiveAmount <= 0.0) return
+        if (!effectiveAmount.isFinite() || effectiveAmount <= 0.0) return
         val updatedRefunded = orig.refundedAmount + effectiveAmount
-        dao.update(orig.copy(isRefundable = true, refundedAmount = updatedRefunded))
-        dao.upsert(
+        dao.applyRefund(
+            orig.copy(isRefundable = true, refundedAmount = updatedRefunded),
             TransactionEntity(
                 type = "income",
                 amount = effectiveAmount,

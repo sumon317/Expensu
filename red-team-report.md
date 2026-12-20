@@ -52,14 +52,21 @@
 
 ## Blue-team status
 
-| # | Finding | Status | Evidence |
-|---|---------|--------|----------|
-| 1 | Restore wipes before validating | **FIXED** | `BackupHelper.validateBackup()` rejects unknown/invalid JSON before the transaction; `BlueTeamRegressionTest` covers random JSON, bad version, valid backup |
-| 2 | Unbounded `nextDueFrom` loop | **FIXED** | Direct ChronoUnit step with bounded correction + future-date clamp; regression tests assert <100 ms for `Long.MAX_VALUE` |
-| 3 | Lock fails open / never re-locks | **FIXED** | `LockPolicy` (tested), locked until settings load, fail-closed prompt, re-lock on `onStop` |
-| 4, 16 | Backup exposure of prefs/DataStore | **FIXED** | widget prefs excluded, correct `expensu_settings` path in both rule files |
-| 5 | Debug signing fallback | **FIXED** | release artifacts now fail without a keystore |
-| 6-34 | Remaining money-logic, CI and LOW items | OPEN | queued in severity order |
+**FIXED (15):** #1 restore validation · #2 bounded next-due · #3 lock fail-closed/re-lock/loaded-gate ·
+#4 widget-prefs backup exclusion · #5 release signing guard · #6 refund income double-count · #7 refund
+atomicity + guards · #8 `payNow` stale write · #11 EMI clamp · #14 actions pinned to SHAs · #15 secrets
+scoped to the signing step + `persist-credentials: false` · #16 DataStore backup path · #17 notification
+lock-screen redaction · #22 route allowlist · #25 Infinity guard · #26 negative share clamp ·
+#27 amount cap · #32 wrapper SHA-256 pin.
+
+**OPEN (deferred with reason):** #9 worker/dashboard auto-post unification (needs a single-path refactor) ·
+#10 rollover overlap · #12 exact-split validation · #13 per-field backup validation · #18 SQLCipher ·
+#19 backup encryption · #20 FLAG_SECURE (deliberately deferred while screenshot-based QA is in use) ·
+#21 locked widgets · #23 App Links · #24 JSON size caps · #28 biweekly anchor · #29 CSV limits ·
+#30 repository transactions · #31 widget prefs race · #33 dependency verification (needs an online build) ·
+#34 token scoping remainder.
+
+**INFO #35-38:** awaiting explicit accept-risk sign-off; the demo seeder is the one I recommend gating.
 
 ---
 

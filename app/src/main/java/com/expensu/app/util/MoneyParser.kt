@@ -57,7 +57,8 @@ object MoneyParser {
         }
         if (s.isEmpty()) return null
 
-        // toDoubleOrNull accepts "NaN"/"Infinity"; takeIf(isFinite) rejects them.
-        return s.toDoubleOrNull()?.takeIf { it.isFinite() }
+        // toDoubleOrNull accepts "NaN"/"Infinity"; takeIf(isFinite) rejects them,
+        // and the cap keeps aggregates from overflowing to Infinity.
+        return s.toDoubleOrNull()?.takeIf { it.isFinite() && it <= 1e15 }
     }
 }

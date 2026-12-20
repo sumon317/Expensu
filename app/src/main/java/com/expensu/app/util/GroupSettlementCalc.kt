@@ -61,7 +61,7 @@ object GroupSettlementCalc {
         val result = linkedMapOf<Long, Double>()
         entries.forEachIndexed { index, (memberId, weight) ->
             val cents = if (index == entries.lastIndex) {
-                totalCents - allocated
+                (totalCents - allocated).coerceAtLeast(0L)
             } else {
                 kotlin.math.round(totalCents * (weight / weightSum)).toLong()
             }

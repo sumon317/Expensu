@@ -66,6 +66,8 @@ object NotificationHelper {
             .setContentText(body)
             .setContentIntent(pending)
             .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setLocalOnly(true)
             .build()
         NotificationManagerCompat.from(context).notify(id, notification)
     }

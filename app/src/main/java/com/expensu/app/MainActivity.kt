@@ -337,7 +337,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun handleIncomingIntent(intent: Intent?) {
-        pendingRoute = intent?.getStringExtra(EXTRA_OPEN_ROUTE)
+        pendingRoute = intent?.getStringExtra(EXTRA_OPEN_ROUTE)?.takeIf { it in ALLOWED_ROUTES }
         val uri: Uri? = intent?.data
         if (uri != null && uri.scheme == "expensu" && uri.host == "add") {
             pendingDeepLinkAdd = DeepLinkAddPayload(
@@ -378,5 +378,11 @@ class MainActivity : FragmentActivity() {
 
     companion object {
         const val EXTRA_OPEN_ROUTE = "open_route"
+
+        /** Routes that external entry points (widgets, notifications, other apps) may open. */
+        private val ALLOWED_ROUTES = setOf(
+            "add", "recurring", "goals_budgets", "loans", "refunds",
+            "today", "wealth", "groups", "insights", "vault"
+        )
     }
 }

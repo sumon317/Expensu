@@ -44,7 +44,7 @@ object QuickExpenseParser {
         val amount = amountMatch?.groupValues?.getOrNull(1)
             ?.replace(",", ".")
             ?.toDoubleOrNull()
-            ?.takeIf { it > 0.0 }
+            ?.takeIf { it.isFinite() && it > 0.0 }
 
         val placeMatch = placeRegex.find(text)
         val place = placeMatch?.groupValues?.getOrNull(1)?.trim().orEmpty()

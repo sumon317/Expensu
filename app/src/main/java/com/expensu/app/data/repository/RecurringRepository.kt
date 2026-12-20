@@ -41,10 +41,14 @@ class RecurringRepository @Inject constructor(
                 )
             )
         }
+        val nextPaid = bill.installmentMonths?.let { (bill.installmentPaid + 1).coerceAtMost(it) }
+            ?: bill.installmentPaid
         dao.update(
             bill.copy(
                 lastRunDate = now,
-                amount = if (bill.kind == "credit_card") 0.0 else bill.amount
+                amount = if (bill.kind == "credit_card") 0.0 else bill.amount,
+                installmentPaid = nextPaid,
+                isActive = bill.installmentMonths?.let { nextPaid < it } ?: bill.isActive
             )
         )
     }
