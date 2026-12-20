@@ -171,21 +171,32 @@ object BudgetPeriodCalc {
         zone: ZoneId = ZoneId.systemDefault()
     ): Long {
         if (lastRunMillis == null) return anchorMillis
+        // A run date in the future is corrupt (bad import): clamp it instead of chasing it.
+        val effectiveLastRun = lastRunMillis.coerceAtMost(System.currentTimeMillis())
+        if (effectiveLastRun < anchorMillis) return anchorMillis
         val anchorZdt = Instant.ofEpochMilli(anchorMillis).atZone(zone)
-        var step = 1L
-        while (true) {
+        val lastZdt = Instant.ofEpochMilli(effectiveLastRun).atZone(zone)
+        // Compute the step directly instead of iterating: a corrupt lastRunDate
+        // must never spin the main thread.
+        var step = when (frequency) {
+            FREQ_WEEKLY -> ChronoUnit.WEEKS.between(anchorZdt, lastZdt) + 1
+            FREQ_BIWEEKLY -> ChronoUnit.WEEKS.between(anchorZdt, lastZdt) / 2 + 1
+            FREQ_YEARLY -> ChronoUnit.YEARS.between(anchorZdt, lastZdt) + 1
+            else -> ChronoUnit.MONTHS.between(anchorZdt, lastZdt) + 1
+        }.coerceAtLeast(1L)
+        // Month-end clamping can make `between` undercount by one; correct at most twice.
+        repeat(3) {
             val candidateZdt = when (frequency) {
                 FREQ_WEEKLY -> anchorZdt.plusWeeks(step)
                 FREQ_BIWEEKLY -> anchorZdt.plusWeeks(step * 2)
                 FREQ_YEARLY -> anchorZdt.plusYears(step)
                 else -> anchorZdt.plusMonths(step)
             }
-            val candidateMillis = candidateZdt.toInstant().toEpochMilli()
-            if (candidateMillis > lastRunMillis) {
-                return candidateMillis
-            }
+            val candidate = runCatching { candidateZdt.toInstant().toEpochMilli() }.getOrNull()
+            if (candidate != null && candidate > effectiveLastRun) return candidate
             step++
         }
+        return anchorMillis
     }
 
     /** Computes the next upcoming due date for a credit card given its billing due day (1..31). */

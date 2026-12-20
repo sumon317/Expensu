@@ -337,6 +337,7 @@ class BackupHelper @Inject constructor(
     }
 
     suspend fun importFromJson(jsonText: String): Int {
+        validateBackup(jsonText)?.let { throw IllegalArgumentException(it) }
         val root = JSONObject(jsonText)
         var count = 0
         db.withTransaction {
@@ -696,5 +697,30 @@ class BackupHelper @Inject constructor(
             }
         }
         return count
+    }
+
+    companion object {
+        const val SCHEMA_VERSION = 6
+
+        private val KNOWN_SECTIONS = listOf(
+            "transactions", "profiles", "accounts", "budgetPeriods", "recurringBills",
+            "splitGroups", "groupMembers", "groupExpenses", "groupExpenseSplits",
+            "categoryBudgets", "savingsGoals", "debtLoans", "debtPayments",
+            "transactionTemplates", "investments", "insurancePolicies"
+        )
+
+        /** Returns a human-readable error when the file is not a restorable Expensu backup. */
+        fun validateBackup(jsonText: String): String? {
+            val root = runCatching { JSONObject(jsonText) }.getOrNull()
+                ?: return "Not a valid JSON file"
+            val version = root.optInt("schemaVersion", -1)
+            if (version < 1 || version > SCHEMA_VERSION) {
+                return "Unsupported backup version ($version)"
+            }
+            if (KNOWN_SECTIONS.none { root.has(it) }) {
+                return "No Expensu data found in this file"
+            }
+            return null
+        }
     }
 }
