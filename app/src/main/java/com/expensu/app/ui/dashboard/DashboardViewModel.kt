@@ -12,6 +12,7 @@ import com.expensu.app.data.repository.SettingsRepository
 import com.expensu.app.data.repository.SplitGroupRepository
 import com.expensu.app.data.repository.TransactionRepository
 import com.expensu.app.util.BudgetPeriodCalc
+import com.expensu.app.util.CurrencyFormatter
 import com.expensu.app.util.GroupSettlementCalc
 import com.expensu.app.widget.WidgetRenderer
 import com.expensu.app.widget.WidgetSnapshot
@@ -221,7 +222,14 @@ class DashboardViewModel @Inject constructor(
                     totalBudget = s.periodSummary.totalBudget,
                     periodName = s.activePeriod?.name ?: "Monthly Budget",
                     netGroupBalance = s.netGroupBalance,
-                    activeGroupCount = s.activeGroupCount
+                    activeGroupCount = s.activeGroupCount,
+                    recentTransactions = s.transactions.take(3).map { tx ->
+                        val sign = if (tx.type == "expense") "-" else "+"
+                        "${tx.note.ifBlank { tx.category }} · $sign${CurrencyFormatter.format(tx.amount, s.currencyCode)}"
+                    },
+                    nextBill = s.upcomingBill?.let { b ->
+                        "${b.bill.title} · ${if (b.daysLeft <= 0) "due" else "in ${b.daysLeft}d"} · ${CurrencyFormatter.format(b.bill.amount, s.currencyCode)}"
+                    } ?: ""
                 )
                 if (WidgetSnapshotStore.save(appContext, snapshot)) {
                     WidgetRenderer.updateAll(appContext)

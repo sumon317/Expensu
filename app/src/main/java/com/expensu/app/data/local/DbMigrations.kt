@@ -183,5 +183,13 @@ object DbMigrations {
         }
     }
 
-    val ALL = arrayOf(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+    /** v8 stores the day's price move so the portfolio can show today's gain/loss. */
+    val MIGRATION_7_8 = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `investments` ADD COLUMN `dayPnl` REAL")
+            db.execSQL("ALTER TABLE `investments` ADD COLUMN `dayChangePct` REAL")
+        }
+    }
+
+    val ALL = arrayOf(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
 }

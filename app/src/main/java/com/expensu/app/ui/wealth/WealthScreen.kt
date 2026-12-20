@@ -372,6 +372,16 @@ fun WealthScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (pnl >= 0) incomeColor() else expenseColor()
                                 )
+                                inv.dayPnl?.let { day ->
+                                    val daySign = if (day >= 0) "+" else ""
+                                    val pct = inv.dayChangePct?.let { " (${String.format(Locale.US, "%.2f%%", it)})" } ?: ""
+                                    Text(
+                                        text = "Today $daySign${CurrencyFormatter.format(day, state.currencyCode)}$pct",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (day >= 0) incomeColor() else expenseColor()
+                                    )
+                                }
                             }
                         }
                     }

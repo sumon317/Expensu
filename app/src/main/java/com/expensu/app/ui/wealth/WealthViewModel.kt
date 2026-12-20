@@ -124,8 +124,16 @@ class WealthViewModel @Inject constructor(
             var updated = 0
             var skipped = 0
             holdings.forEach { inv ->
-                val price = when {
-                    inv.ticker.isNotBlank() -> client.fetchYahooPrice(inv.ticker)
+                var dayPnl: Double? = null
+                var dayPct: Double? = null
+                val price: Double? = when {
+                    inv.ticker.isNotBlank() -> client.fetchYahooQuote(inv.ticker)?.let { quote ->
+                        if (quote.previousClose != null && inv.units > 0.0) {
+                            dayPnl = (quote.price - quote.previousClose) * inv.units
+                            dayPct = quote.changePct
+                        }
+                        quote.price
+                    }
                     inv.assetType == "Mutual Fund" -> {
                         val entries = amfi ?: runCatching { client.fetchAmfiNavs() }
                             .getOrElse { emptyList() }
@@ -138,6 +146,8 @@ class WealthViewModel @Inject constructor(
                     wealthRepo.upsertInvestment(
                         inv.copy(
                             currentValue = price * inv.units,
+                            dayPnl = dayPnl,
+                            dayChangePct = dayPct,
                             updatedAt = System.currentTimeMillis()
                         )
                     )

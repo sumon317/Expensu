@@ -24,6 +24,8 @@ data class InvestmentEntity(
     val maturityDate: Long? = null,
     val note: String = "",
     val ticker: String = "",
+    val dayPnl: Double? = null,
+    val dayChangePct: Double? = null,
     val profileId: Long = 1L,
     val updatedAt: Long = System.currentTimeMillis()
 ) {

@@ -50,7 +50,7 @@ import com.expensu.app.data.local.entity.TransactionTemplateEntity
         InvestmentEntity::class,
         InsurancePolicyEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {

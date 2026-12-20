@@ -33,6 +33,15 @@ class MarketDataParsersTest {
     }
 
     @Test
+    fun `yahoo quote exposes previous close and change percent`() {
+        val json = """{"chart":{"result":[{"meta":{"regularMarketPrice":1246.0,"chartPreviousClose":1230.0}}]}}"""
+        val q = MarketDataParsers.parseYahooQuote(json)!!
+        assertEquals(1246.0, q.price, 0.0001)
+        assertEquals(1230.0, q.previousClose!!, 0.0001)
+        assertEquals(1.30, q.changePct!!, 0.01)
+    }
+
+    @Test
     fun `malformed yahoo payload yields null`() {
         assertNull(MarketDataParsers.parseYahooPrice("""{"chart":{"result":[],"error":{"code":"Not Found"}}}"""))
         assertNull(MarketDataParsers.parseYahooPrice("not json"))

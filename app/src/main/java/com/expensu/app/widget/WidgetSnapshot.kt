@@ -14,7 +14,9 @@ data class WidgetSnapshot(
     val totalBudget: Double = 0.0,
     val periodName: String = "Monthly Budget",
     val netGroupBalance: Double = 0.0,
-    val activeGroupCount: Int = 0
+    val activeGroupCount: Int = 0,
+    val recentTransactions: List<String> = emptyList(),
+    val nextBill: String = ""
 )
 
 object WidgetSnapshotStore {
@@ -31,6 +33,8 @@ object WidgetSnapshotStore {
             .putString("periodName", snapshot.periodName)
             .putLong("netGroupBalance", snapshot.netGroupBalance.toRawBits())
             .putInt("activeGroupCount", snapshot.activeGroupCount)
+            .putString("recentTransactions", snapshot.recentTransactions.joinToString("\n"))
+            .putString("nextBill", snapshot.nextBill)
             .apply()
         return true
     }
@@ -49,7 +53,10 @@ object WidgetSnapshotStore {
             totalBudget = double("totalBudget", 0.0),
             periodName = prefs.getString("periodName", "Monthly Budget") ?: "Monthly Budget",
             netGroupBalance = double("netGroupBalance", 0.0),
-            activeGroupCount = prefs.getInt("activeGroupCount", 0)
+            activeGroupCount = prefs.getInt("activeGroupCount", 0),
+            recentTransactions = prefs.getString("recentTransactions", "")
+                ?.split("\n")?.filter { it.isNotBlank() } ?: emptyList(),
+            nextBill = prefs.getString("nextBill", "") ?: ""
         )
     }
 }
