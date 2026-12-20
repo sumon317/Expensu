@@ -6,6 +6,14 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
+/** A pickable search result for the holding editor. */
+data class HoldingSuggestion(
+    val name: String,
+    val ticker: String,
+    val assetType: String,
+    val source: String
+)
+
 /** One row of AMFI's official NAV feed: scheme name, NAV and the NAV date. */
 data class AmfiNavEntry(val schemeName: String, val nav: Double, val date: String)
 
@@ -33,6 +41,64 @@ object MarketDataParsers {
         }.toList()
 
     fun parseYahooPrice(json: String): Double? = parseYahooQuote(json)?.price
+
+    /** Yahoo search results as holding suggestions, Indian listings first. */
+    fun parseYahooSearch(json: String, limit: Int = 8): List<HoldingSuggestion> = runCatching {
+        val quotes = JSONObject(json).getJSONArray("quotes")
+        (0 until quotes.length()).mapNotNull { i ->
+            val q = quotes.getJSONObject(i)
+            val symbol = q.optString("symbol").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val type = q.optString("quoteType")
+            when (type) {
+                "EQUITY", "ETF" -> HoldingSuggestion(
+                    name = q.optString("shortname").ifBlank { q.optString("longname") }.ifBlank { symbol },
+                    ticker = symbol,
+                    assetType = if (type == "ETF") "Stocks/ETF" else "Stocks/ETF",
+                    source = "Yahoo"
+                )
+                "MUTUALFUND" -> HoldingSuggestion(
+                    name = q.optString("shortname").ifBlank { q.optString("longname") }.ifBlank { symbol },
+                    ticker = symbol,
+                    assetType = "Mutual Fund",
+                    source = "Yahoo"
+                )
+                else -> null
+            }
+        }.sortedBy { if (it.ticker.endsWith(".NS") || it.ticker.endsWith(".BO")) 0 else 1 }
+            .take(limit)
+    }.getOrElse { emptyList() }
+
+    /** Historical daily closes as (epochSeconds, close) pairs; empty when unavailable. */
+    fun parseYahooHistory(json: String): List<Pair<Long, Double>> = runCatching {
+        val result = JSONObject(json).getJSONObject("chart")
+            .getJSONArray("result").getJSONObject(0)
+        val stamps = result.getJSONArray("timestamp")
+        val closes = result.getJSONObject("indicators").getJSONArray("quote")
+            .getJSONObject(0).getJSONArray("close")
+        (0 until minOf(stamps.length(), closes.length())).mapNotNull { i ->
+            val close = closes.optDouble(i, Double.NaN)
+            if (close.isNaN()) null else stamps.getLong(i) to close
+        }
+    }.getOrElse { emptyList() }
+
+    /** AMFI schemes whose name contains the query, deduplicated by scheme base name. */
+    fun searchAmfi(query: String, entries: List<AmfiNavEntry>, limit: Int = 8): List<HoldingSuggestion> {
+        val q = query.trim().lowercase()
+        if (q.length < 2) return emptyList()
+        return entries.asSequence()
+            .filter { it.schemeName.lowercase().contains(q) }
+            .distinctBy { it.schemeName.substringBefore(" Direct").substringBefore(" Regular").trim() }
+            .take(limit)
+            .map {
+                HoldingSuggestion(
+                    name = it.schemeName,
+                    ticker = "",
+                    assetType = "Mutual Fund",
+                    source = "AMFI"
+                )
+            }
+            .toList()
+    }
 
     /** Price plus previous close, from the chart meta block. */
     fun parseYahooQuote(json: String): YahooQuote? = runCatching {
@@ -83,6 +149,25 @@ class MarketDataClient {
     }
 
     suspend fun fetchYahooPrice(symbol: String): Double? = fetchYahooQuote(symbol)?.price
+
+    /** One year of daily closes for the chart on the holding detail page. */
+    suspend fun fetchYahooHistory(symbol: String, range: String = "1y"): List<Pair<Long, Double>> =
+        withContext(Dispatchers.IO) {
+            val clean = symbol.trim().uppercase()
+            if (clean.isEmpty()) return@withContext emptyList()
+            MarketDataParsers.parseYahooHistory(get("$YAHOO_URL/$clean?interval=1d&range=$range"))
+        }
+
+    /** Free-text search across stocks/ETFs (Yahoo) and mutual funds (AMFI). */
+    suspend fun searchHoldings(query: String, amfi: List<AmfiNavEntry>): List<HoldingSuggestion> =
+        withContext(Dispatchers.IO) {
+            val stocks = runCatching {
+                MarketDataParsers.parseYahooSearch(
+                    get("https://query1.finance.yahoo.com/v1/finance/search?q=${java.net.URLEncoder.encode(query, "UTF-8")}&quotesCount=15&newsCount=0")
+                )
+            }.getOrElse { emptyList() }
+            stocks + MarketDataParsers.searchAmfi(query, amfi)
+        }
 
     private fun get(url: String): String {
         val conn = URL(url).openConnection() as HttpURLConnection

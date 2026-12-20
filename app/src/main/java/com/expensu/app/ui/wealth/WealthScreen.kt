@@ -1,8 +1,12 @@
 package com.expensu.app.ui.wealth
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -26,6 +31,7 @@ import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -50,10 +57,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expensu.app.data.local.entity.InsurancePolicyEntity
@@ -62,6 +71,7 @@ import com.expensu.app.ui.theme.expenseColor
 import com.expensu.app.ui.theme.incomeColor
 import com.expensu.app.ui.theme.warningColor
 import com.expensu.app.util.CurrencyFormatter
+import com.expensu.app.util.HoldingSuggestion
 import com.expensu.app.util.MoneyParser
 import java.time.Instant
 import java.time.LocalDate
@@ -77,9 +87,11 @@ fun WealthScreen(
     onOpenLoans: () -> Unit,
     onOpenRefunds: () -> Unit,
     onOpenRecurring: () -> Unit,
+    onOpenInvestment: (Long) -> Unit,
     viewModel: WealthViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     var editingInvestment by remember { mutableStateOf<InvestmentEntity?>(null) }
     var showInvestmentSheet by remember { mutableStateOf(false) }
     var editingPolicy by remember { mutableStateOf<InsurancePolicyEntity?>(null) }
@@ -330,10 +342,7 @@ fun WealthScreen(
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
-                                editingInvestment = inv
-                                showInvestmentSheet = true
-                            }
+                            .clickable { onOpenInvestment(inv.id) }
                     ) {
                         Row(
                             modifier = Modifier.padding(14.dp),
@@ -497,14 +506,22 @@ fun WealthScreen(
     if (showInvestmentSheet) {
         InvestmentEditorSheet(
             initial = editingInvestment,
-            onDismiss = { showInvestmentSheet = false },
+            suggestions = suggestions,
+            onQueryChange = viewModel::suggestHoldings,
+            currencyCode = state.currencyCode,
+            onDismiss = {
+                showInvestmentSheet = false
+                viewModel.clearSuggestions()
+            },
             onSave = {
                 viewModel.saveInvestment(it)
+                viewModel.clearSuggestions()
                 showInvestmentSheet = false
             },
             onDelete = editingInvestment?.let { item ->
                 {
                     viewModel.deleteInvestment(item.id)
+                    viewModel.clearSuggestions()
                     showInvestmentSheet = false
                 }
             }
@@ -561,8 +578,11 @@ private fun HubTile(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun InvestmentEditorSheet(
+internal fun InvestmentEditorSheet(
     initial: InvestmentEntity?,
+    suggestions: List<HoldingSuggestion>,
+    onQueryChange: (String) -> Unit,
+    currencyCode: String,
     onDismiss: () -> Unit,
     onSave: (InvestmentEntity) -> Unit,
     onDelete: (() -> Unit)?
@@ -576,36 +596,124 @@ private fun InvestmentEditorSheet(
     var ticker by remember { mutableStateOf(initial?.ticker ?: "") }
     var note by remember { mutableStateOf(initial?.note ?: "") }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val investedAmt = MoneyParser.parse(invested) ?: 0.0
+    val currentAmt = MoneyParser.parse(current) ?: investedAmt
+    val delta = currentAmt - investedAmt
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    if (initial == null) "Add Investment / Asset" else "Edit Holding",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.TrendingUp,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        if (initial == null) "New holding" else "Edit holding",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Black
+                    )
+                    Text(
+                        "Offline by default · live prices optional",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 if (onDelete != null) {
                     IconButton(onClick = onDelete) {
                         Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = expenseColor())
                     }
                 }
             }
-            OutlinedTextField(
+
+            SheetField(
                 value = name,
-                onValueChange = { name = it },
-                label = { Text("Holding name (e.g. Nifty 50 Index, SBI FD)") },
-                singleLine = true,
+                onValueChange = {
+                    name = it
+                    onQueryChange(it)
+                },
+                label = "Holding name",
+                placeholder = "e.g. Nifty 50 Index Fund, SBI FD",
                 modifier = Modifier.fillMaxWidth()
             )
+            if (suggestions.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 220.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    suggestions.forEach { s ->
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    name = s.name
+                                    ticker = s.ticker
+                                    assetType = s.assetType
+                                    onQueryChange("")
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = s.name,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${s.assetType} · ${s.source}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (s.ticker.isNotBlank()) {
+                                    Text(
+                                        text = s.ticker,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            SheetSectionLabel("Type")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -618,55 +726,86 @@ private fun InvestmentEditorSheet(
                     )
                 }
             }
-            OutlinedTextField(
-                value = institution,
-                onValueChange = { institution = it },
-                label = { Text("Broker / Bank (optional, e.g. Zerodha, Groww)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
+
+            SheetSectionLabel("Market link")
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = invested,
-                    onValueChange = { invested = it },
-                    label = { Text("Invested") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = current,
-                    onValueChange = { current = it },
-                    label = { Text("Current Value") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            OutlinedTextField(
-                value = note,
-                onValueChange = { note = it },
-                label = { Text("Note / folio / interest rate (optional)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
+                SheetField(
                     value = units,
                     onValueChange = { units = it },
-                    label = { Text("Units / Qty") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
+                    label = "Units / Qty",
+                    keyboardType = KeyboardType.Decimal,
                     modifier = Modifier.weight(1f)
                 )
-                OutlinedTextField(
+                SheetField(
                     value = ticker,
-                    onValueChange = { ticker = it },
-                    label = { Text("Ticker (stocks, e.g. RELIANCE.NS)") },
-                    singleLine = true,
+                    onValueChange = { ticker = it.uppercase() },
+                    label = "Ticker",
+                    placeholder = "RELIANCE.NS",
                     modifier = Modifier.weight(1f)
                 )
             }
+
+            SheetSectionLabel("Valuation")
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SheetField(
+                    value = invested,
+                    onValueChange = { invested = it },
+                    label = "Invested",
+                    keyboardType = KeyboardType.Decimal,
+                    modifier = Modifier.weight(1f)
+                )
+                SheetField(
+                    value = current,
+                    onValueChange = { current = it },
+                    label = "Current value",
+                    keyboardType = KeyboardType.Decimal,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = if (delta >= 0) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                } else {
+                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Profit / loss",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = (if (delta >= 0) "+" else "") + CurrencyFormatter.format(delta, currencyCode),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (delta >= 0) incomeColor() else expenseColor()
+                    )
+                }
+            }
+
+            SheetSectionLabel("Details")
+            SheetField(
+                value = institution,
+                onValueChange = { institution = it },
+                label = "Broker / bank",
+                placeholder = "optional, e.g. Zerodha",
+                modifier = Modifier.fillMaxWidth()
+            )
+            SheetField(
+                value = note,
+                onValueChange = { note = it },
+                label = "Note / folio / interest rate",
+                placeholder = "optional",
+                modifier = Modifier.fillMaxWidth()
+            )
+
             Button(
                 onClick = {
                     val invAmt = MoneyParser.parse(invested) ?: 0.0
@@ -686,14 +825,61 @@ private fun InvestmentEditorSheet(
                         )
                     }
                 },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
+                enabled = name.isNotBlank(),
+                shape = CircleShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
             ) {
-                Text("Save Holding")
+                Text("Save holding", fontWeight = FontWeight.Bold)
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(8.dp))
         }
     }
+}
+
+@Composable
+private fun SheetSectionLabel(text: String) {
+    Text(
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp)
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SheetField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    keyboardType: KeyboardType = KeyboardType.Text
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        placeholder = if (placeholder != null) {
+            { Text(placeholder) }
+        } else {
+            null
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(18.dp),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = Color.Transparent
+        ),
+        modifier = modifier
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)

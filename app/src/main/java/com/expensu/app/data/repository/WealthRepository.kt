@@ -14,6 +14,8 @@ class WealthRepository @Inject constructor(
     private val insurancePolicyDao: InsurancePolicyDao
 ) {
     fun observeInvestments(): Flow<List<InvestmentEntity>> = investmentDao.observeAll()
+    fun observeInvestment(id: Long): Flow<InvestmentEntity?> = investmentDao.observeById(id)
+    suspend fun getInvestment(id: Long): InvestmentEntity? = investmentDao.getById(id)
     suspend fun upsertInvestment(item: InvestmentEntity): Long = investmentDao.upsert(item)
     suspend fun deleteInvestment(id: Long) = investmentDao.deleteById(id)
 

@@ -103,6 +103,34 @@ class WealthViewModel @Inject constructor(
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message
 
+    private val _suggestions = MutableStateFlow<List<com.expensu.app.util.HoldingSuggestion>>(emptyList())
+    val suggestions: StateFlow<List<com.expensu.app.util.HoldingSuggestion>> = _suggestions
+    private var suggestJob: kotlinx.coroutines.Job? = null
+    private var amfiIndex: List<com.expensu.app.util.AmfiNavEntry>? = null
+
+    /** Debounced search across Yahoo (stocks/ETFs) and AMFI (mutual funds) while typing. */
+    fun suggestHoldings(query: String) {
+        suggestJob?.cancel()
+        if (query.trim().length < 2) {
+            _suggestions.value = emptyList()
+            return
+        }
+        suggestJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(350)
+            val client = MarketDataClient()
+            val amfi = amfiIndex ?: runCatching { client.fetchAmfiNavs() }
+                .getOrElse { emptyList() }
+                .also { amfiIndex = it }
+            _suggestions.value = runCatching { client.searchHoldings(query, amfi) }
+                .getOrElse { emptyList() }
+        }
+    }
+
+    fun clearSuggestions() {
+        suggestJob?.cancel()
+        _suggestions.value = emptyList()
+    }
+
     fun dismissMessage() {
         _message.value = null
     }

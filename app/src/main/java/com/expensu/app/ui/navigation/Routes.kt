@@ -14,7 +14,9 @@ object Routes {
     const val GOALS_BUDGETS = "goals_budgets"
     const val LOANS = "loans"
     const val REFUNDS = "refunds"
+    const val INVESTMENT_DETAIL = "investment/{investmentId}"
 
     fun edit(id: Long) = "edit?transactionId=$id"
     fun groupDetail(groupId: Long) = "group/$groupId"
+    fun investmentDetail(id: Long) = "investment/$id"
 }

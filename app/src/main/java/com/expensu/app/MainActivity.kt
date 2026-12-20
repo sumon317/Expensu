@@ -65,6 +65,7 @@ import com.expensu.app.ui.recurring.RecurringScreen
 import com.expensu.app.ui.refunds.RefundCenterScreen
 import com.expensu.app.ui.settings.SettingsScreen
 import com.expensu.app.ui.theme.ExpensuTheme
+import com.expensu.app.ui.wealth.InvestmentDetailScreen
 import com.expensu.app.ui.wealth.WealthScreen
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -173,7 +174,8 @@ fun ExpensuNavHost(
                         onOpenGoalsBudgets = { navController.navigate(Routes.GOALS_BUDGETS) },
                         onOpenLoans = { navController.navigate(Routes.LOANS) },
                         onOpenRefunds = { navController.navigate(Routes.REFUNDS) },
-                        onOpenRecurring = { navController.navigate(Routes.RECURRING) }
+                        onOpenRecurring = { navController.navigate(Routes.RECURRING) },
+                        onOpenInvestment = { id -> navController.navigate(Routes.investmentDetail(id)) }
                     )
                 }
                 composable(Routes.GROUPS) {
@@ -228,6 +230,12 @@ fun ExpensuNavHost(
                 }
                 composable(Routes.REFUNDS) {
                     RefundCenterScreen(onBack = { navController.popBackStack() })
+                }
+                composable(
+                    route = Routes.INVESTMENT_DETAIL,
+                    arguments = listOf(navArgument("investmentId") { type = NavType.LongType })
+                ) {
+                    InvestmentDetailScreen(onBack = { navController.popBackStack() })
                 }
             }
         }

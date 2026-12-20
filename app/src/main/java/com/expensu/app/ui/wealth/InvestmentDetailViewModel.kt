@@ -1,0 +1,97 @@
+package com.expensu.app.ui.wealth
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.expensu.app.data.local.entity.InvestmentEntity
+import com.expensu.app.data.repository.SettingsRepository
+import com.expensu.app.data.repository.WealthRepository
+import com.expensu.app.util.MarketDataClient
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class InvestmentDetailViewModel @Inject constructor(
+    private val wealthRepo: WealthRepository,
+    settingsRepo: SettingsRepository,
+    savedStateHandle: SavedStateHandle
+) : ViewModel() {
+
+    private val investmentId: Long = savedStateHandle.get<Long>("investmentId") ?: 0L
+
+    val investment: StateFlow<InvestmentEntity?> = wealthRepo.observeInvestment(investmentId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val currencyCode: StateFlow<String> = settingsRepo.settingsFlow
+        .map { it.currencyCode }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "INR")
+
+    private val _history = MutableStateFlow<List<Pair<Long, Double>>>(emptyList())
+    val history: StateFlow<List<Pair<Long, Double>>> = _history
+
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message
+
+    init {
+        viewModelScope.launch {
+            val inv = investment.filterNotNull().first()
+            if (inv.ticker.isNotBlank()) {
+                _history.value = runCatching { MarketDataClient().fetchYahooHistory(inv.ticker) }
+                    .getOrElse { emptyList() }
+            }
+        }
+    }
+
+    fun refresh() {
+        val inv = investment.value ?: return
+        viewModelScope.launch {
+            _refreshing.value = true
+            val client = MarketDataClient()
+            val quote = if (inv.ticker.isNotBlank()) {
+                runCatching { client.fetchYahooQuote(inv.ticker) }.getOrNull()
+            } else null
+            if (quote != null && inv.units > 0.0) {
+                wealthRepo.upsertInvestment(
+                    inv.copy(
+                        currentValue = quote.price * inv.units,
+                        dayPnl = quote.previousClose?.let { (quote.price - it) * inv.units },
+                        dayChangePct = quote.changePct,
+                        updatedAt = System.currentTimeMillis()
+                    )
+                )
+                _message.value = "Price updated"
+            } else {
+                _message.value = if (inv.ticker.isBlank()) "Add a ticker to refresh prices" else "Could not fetch the quote"
+            }
+            _refreshing.value = false
+        }
+    }
+
+    fun save(item: InvestmentEntity) {
+        viewModelScope.launch {
+            wealthRepo.upsertInvestment(item.copy(updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    fun delete(onDone: () -> Unit) {
+        viewModelScope.launch {
+            wealthRepo.deleteInvestment(investmentId)
+            onDone()
+        }
+    }
+
+    fun dismissMessage() {
+        _message.value = null
+    }
+}
