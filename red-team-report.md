@@ -56,7 +56,10 @@
 |---|---------|--------|----------|
 | 1 | Restore wipes before validating | **FIXED** | `BackupHelper.validateBackup()` rejects unknown/invalid JSON before the transaction; `BlueTeamRegressionTest` covers random JSON, bad version, valid backup |
 | 2 | Unbounded `nextDueFrom` loop | **FIXED** | Direct ChronoUnit step with bounded correction + future-date clamp; regression tests assert <100 ms for `Long.MAX_VALUE` |
-| 3-34 | Remaining MEDIUM/LOW items | OPEN | queued in severity order |
+| 3 | Lock fails open / never re-locks | **FIXED** | `LockPolicy` (tested), locked until settings load, fail-closed prompt, re-lock on `onStop` |
+| 4, 16 | Backup exposure of prefs/DataStore | **FIXED** | widget prefs excluded, correct `expensu_settings` path in both rule files |
+| 5 | Debug signing fallback | **FIXED** | release artifacts now fail without a keystore |
+| 6-34 | Remaining money-logic, CI and LOW items | OPEN | queued in severity order |
 
 ---
 

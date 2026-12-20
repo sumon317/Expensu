@@ -24,6 +24,11 @@ class MainViewModel @Inject constructor(
     val settings: StateFlow<AppSettings> = settingsRepository.settingsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
 
+    /** False until the first real settings emission, so the lock never opens on defaults. */
+    val settingsLoaded: StateFlow<Boolean> = settingsRepository.settingsFlow
+        .map { true }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     init {
         viewModelScope.launch {
             settingsRepository.settingsFlow

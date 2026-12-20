@@ -22,8 +22,14 @@ android {
     }
 
     // Release signing comes from the CI environment (GitHub Actions secrets).
-    // Without a keystore configured, local release builds fall back to the debug key.
+    // Local debug builds keep working; producing a release artifact without a
+    // keystore fails instead of silently using the public debug key.
     val releaseKeystoreFile = System.getenv("KEYSTORE_FILE")
+    val buildingReleaseArtifact = gradle.startParameter.taskNames.any { task ->
+        val name = task.substringAfterLast(':').lowercase()
+        (name.startsWith("assemble") || name.startsWith("bundle") ||
+            name.startsWith("install") || name.startsWith("package")) && name.contains("release")
+    }
     signingConfigs {
         if (releaseKeystoreFile != null) {
             create("release") {
@@ -41,6 +47,10 @@ android {
             isShrinkResources = true
             signingConfig = if (releaseKeystoreFile != null) {
                 signingConfigs.getByName("release")
+            } else if (buildingReleaseArtifact) {
+                throw GradleException(
+                    "Release builds require KEYSTORE_FILE, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD"
+                )
             } else {
                 signingConfigs.getByName("debug")
             }

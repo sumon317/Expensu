@@ -67,6 +67,7 @@ import com.expensu.app.ui.settings.SettingsScreen
 import com.expensu.app.ui.theme.ExpensuTheme
 import com.expensu.app.ui.wealth.InvestmentDetailScreen
 import com.expensu.app.ui.wealth.WealthScreen
+import com.expensu.app.util.LockPolicy
 import dagger.hilt.android.AndroidEntryPoint
 
 private data class BottomNavDest(
@@ -248,6 +249,13 @@ class MainActivity : FragmentActivity() {
     private var pendingRoute by mutableStateOf<String?>(null)
     private var pendingDeepLinkAdd by mutableStateOf<DeepLinkAddPayload?>(null)
     private var unlockedThisSession by mutableStateOf(false)
+    private var authUnavailable by mutableStateOf(false)
+
+    /** Re-lock whenever the app leaves the foreground. */
+    override fun onStop() {
+        super.onStop()
+        unlockedThisSession = false
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -257,6 +265,7 @@ class MainActivity : FragmentActivity() {
         setContent {
             val mainViewModel: MainViewModel = hiltViewModel()
             val settings by mainViewModel.settings.collectAsStateWithLifecycle()
+            val settingsLoaded by mainViewModel.settingsLoaded.collectAsStateWithLifecycle()
 
             ExpensuTheme(
                 palette = settings.themePalette,
@@ -266,9 +275,15 @@ class MainActivity : FragmentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.surface
                 ) {
-                    val isLocked = settings.biometricLockEnabled && !unlockedThisSession
+                    val isLocked = LockPolicy.shouldLock(
+                        settingsLoaded = settingsLoaded,
+                        lockEnabled = settings.biometricLockEnabled,
+                        unlockedThisSession = unlockedThisSession
+                    )
                     if (isLocked) {
-                        LaunchedEffect(Unit) { triggerBiometricPrompt() }
+                        LaunchedEffect(settingsLoaded) {
+                            if (settingsLoaded) triggerBiometricPrompt()
+                        }
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -289,7 +304,11 @@ class MainActivity : FragmentActivity() {
                                 modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)
                             )
                             Text(
-                                text = "Authenticate with biometrics or device PIN to view your finances.",
+                                text = if (authUnavailable) {
+                                    "No screen lock or biometrics are set up. Add one in system settings, then reopen Expensu."
+                                } else {
+                                    "Authenticate with biometrics or device PIN to view your finances."
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(bottom = 24.dp)
@@ -335,9 +354,11 @@ class MainActivity : FragmentActivity() {
         val authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK or
             BiometricManager.Authenticators.DEVICE_CREDENTIAL
         if (manager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
-            unlockedThisSession = true
+            // Fail closed: an unavailable authenticator must never unlock the app.
+            authUnavailable = true
             return
         }
+        authUnavailable = false
         val prompt = BiometricPrompt(
             this,
             ContextCompat.getMainExecutor(this),
