@@ -121,6 +121,7 @@ fun InvestmentDetailScreen(
         }
     ) { padding ->
         val item = inv ?: return@Scaffold
+        val marketOpen = isNseMarketOpen()
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -164,8 +165,9 @@ fun InvestmentDetailScreen(
                     )
                     item.dayPnl?.let { day ->
                         val pct = item.dayChangePct?.let { " (${String.format(Locale.US, "%.2f%%", it)})" } ?: ""
+                        val prefix = if (marketOpen) "Today" else "Last session"
                         Text(
-                            text = "Today ${if (day >= 0) "+" else ""}${CurrencyFormatter.format(day, currency)} $pct",
+                            text = "$prefix ${if (day >= 0) "+" else ""}${CurrencyFormatter.format(day, currency)} $pct",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = if (day >= 0) incomeColor() else expenseColor()
@@ -199,7 +201,6 @@ fun InvestmentDetailScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         if (item.ticker.isNotBlank()) {
-                            val marketOpen = isNseMarketOpen()
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -441,7 +442,7 @@ private fun PriceLineChart(
 
         selectedIndex?.let { idx ->
             val point = points[idx]
-            val pattern = if (rangeLabel == "Today") "h:mm a" else "d MMM yy"
+            val pattern = if (rangeLabel == "1D") "h:mm a" else "d MMM yy"
             val fmt = remember(pattern) { SimpleDateFormat(pattern, Locale.US) }
             Surface(
                 shape = RoundedCornerShape(10.dp),

@@ -38,7 +38,7 @@ class InvestmentDetailViewModel @Inject constructor(
     data class ChartRange(val label: String, val range: String, val interval: String)
 
     val chartRanges: List<ChartRange> = listOf(
-        ChartRange("Today", "1d", "5m"),
+        ChartRange("1D", "1d", "5m"),
         ChartRange("1M", "1mo", "1d"),
         ChartRange("3M", "3mo", "1d"),
         ChartRange("6M", "6mo", "1d"),
