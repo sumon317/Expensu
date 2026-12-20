@@ -35,7 +35,9 @@ import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -89,6 +91,7 @@ fun SettingsScreen(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
+    val profiles by viewModel.profiles.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -98,6 +101,7 @@ fun SettingsScreen(
     var editingAccount by remember { mutableStateOf<AccountRow?>(null) }
     var showTimePicker by remember { mutableStateOf(false) }
     var showRemoveDemoConfirm by remember { mutableStateOf(false) }
+    var showAddProfileDialog by remember { mutableStateOf(false) }
 
     val notifPermission = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -109,6 +113,12 @@ fun SettingsScreen(
         contract = ActivityResultContracts.CreateDocument("text/csv")
     ) { uri ->
         if (uri != null) viewModel.exportCsvToUri(context, uri)
+    }
+
+    val csvImporter = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.importCsvFromUri(context, uri)
     }
 
     val jsonExporter = rememberLauncherForActivityResult(
@@ -181,6 +191,46 @@ fun SettingsScreen(
                                 }
                             }
                             Icon(Icons.Rounded.ChevronRight, contentDescription = null)
+                        }
+                    }
+                }
+
+                // Profiles / Separate Books (Paisa-inspired)
+                item(key = "profiles") {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text("Books / Profiles", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Text("Separate personal & business ledgers", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                TextButton(onClick = { showAddProfileDialog = true }) {
+                                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("New Book")
+                                }
+                            }
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(profiles, key = { it.id }) { profile ->
+                                    FilterChip(
+                                        selected = settings.activeProfileId == profile.id,
+                                        onClick = { viewModel.selectProfile(profile) },
+                                        label = { Text("${profile.emoji} ${profile.name} (${profile.currencyCode})") },
+                                        shape = CircleShape
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -389,6 +439,28 @@ fun SettingsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    Column {
+                                        Text("Biometric app lock", style = MaterialTheme.typography.titleSmall)
+                                        Text("Require fingerprint, face, or device PIN on launch", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                Switch(
+                                    checked = settings.biometricLockEnabled,
+                                    onCheckedChange = viewModel::setBiometricLockEnabled
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text("Auto-mirror group share", style = MaterialTheme.typography.titleSmall)
                                     Text("Include your share of new split expenses in your personal Safe-to-Spend", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -470,6 +542,16 @@ fun SettingsScreen(
                             }
 
                             OutlinedButton(
+                                onClick = { csvImporter.launch(arrayOf("text/csv", "text/comma-separated-values", "text/*")) },
+                                shape = CircleShape,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Rounded.UploadFile, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Import Transactions (CSV)")
+                            }
+
+                            OutlinedButton(
                                 onClick = { jsonExporter.launch("expensu-full-backup.json") },
                                 shape = CircleShape,
                                 modifier = Modifier.fillMaxWidth()
@@ -508,6 +590,13 @@ fun SettingsScreen(
                                 Spacer(Modifier.width(8.dp))
                                 Text("Remove Sample Data")
                             }
+
+                            Text(
+                                text = "Tasker / Shortcut deep link: expensu://add?amount=250&category=Food&note=Lunch&type=expense",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
                         }
                     }
                 }
@@ -556,6 +645,54 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showTimePicker = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showAddProfileDialog) {
+        var bookName by remember { mutableStateOf("") }
+        var bookEmoji by remember { mutableStateOf("💼") }
+        var bookCurrency by remember { mutableStateOf(settings.currencyCode) }
+        AlertDialog(
+            onDismissRequest = { showAddProfileDialog = false },
+            title = { Text("New Book / Profile") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = bookName,
+                        onValueChange = { bookName = it },
+                        label = { Text("Name (e.g. Business, Freelance)") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = bookEmoji,
+                        onValueChange = { if (it.length <= 2) bookEmoji = it },
+                        label = { Text("Icon") },
+                        singleLine = true
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(CurrencyFormatter.supportedCurrencies) { cur ->
+                            FilterChip(
+                                selected = bookCurrency == cur.code,
+                                onClick = { bookCurrency = cur.code },
+                                label = { Text("${cur.symbol} ${cur.code}") },
+                                shape = CircleShape
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.addProfile(bookName, bookEmoji, bookCurrency)
+                        showAddProfileDialog = false
+                    },
+                    enabled = bookName.isNotBlank()
+                ) { Text("Create") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddProfileDialog = false }) { Text("Cancel") }
             }
         )
     }

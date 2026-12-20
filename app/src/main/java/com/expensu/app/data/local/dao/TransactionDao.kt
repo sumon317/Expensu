@@ -17,6 +17,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE date >= :start AND date < :end ORDER BY date DESC, id DESC")
     fun observeBetween(start: Long, end: Long): Flow<List<TransactionEntity>>
 
+    @Query("SELECT * FROM transactions WHERE isRefundable = 1 ORDER BY date DESC, id DESC")
+    fun observeRefundable(): Flow<List<TransactionEntity>>
+
     @Query("SELECT * FROM transactions ORDER BY date DESC, id DESC")
     suspend fun getAllOnce(): List<TransactionEntity>
 
@@ -46,6 +49,9 @@ interface TransactionDao {
 
     @Query("UPDATE transactions SET accountId = NULL WHERE accountId = :accountId")
     suspend fun clearAccountLink(accountId: Long)
+
+    @Query("UPDATE transactions SET toAccountId = NULL WHERE toAccountId = :accountId")
+    suspend fun clearToAccountLink(accountId: Long)
 
     @Query("DELETE FROM transactions")
     suspend fun deleteAll()

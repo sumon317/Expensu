@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.expensu.app.ui.theme.AppThemePalette
@@ -26,7 +27,9 @@ data class AppSettings(
     val autoMirrorGroupShare: Boolean = true,
     val dailyReminderEnabled: Boolean = false,
     val dailyReminderHour: Int = 21,
-    val dailyReminderMinute: Int = 0
+    val dailyReminderMinute: Int = 0,
+    val biometricLockEnabled: Boolean = false,
+    val activeProfileId: Long = 1L
 )
 
 /** IDs of every row created by [com.expensu.app.data.local.seed.DemoDataSeeder]. */
@@ -56,6 +59,8 @@ class SettingsRepository @Inject constructor(
         val DAILY_REMINDER = booleanPreferencesKey("daily_reminder_enabled")
         val DAILY_REMINDER_HOUR = intPreferencesKey("daily_reminder_hour")
         val DAILY_REMINDER_MINUTE = intPreferencesKey("daily_reminder_minute")
+        val BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock_enabled")
+        val ACTIVE_PROFILE_ID = longPreferencesKey("active_profile_id")
         val DEMO_TX_IDS = stringPreferencesKey("demo_transaction_ids")
         val DEMO_BILL_IDS = stringPreferencesKey("demo_bill_ids")
         val DEMO_GROUP_IDS = stringPreferencesKey("demo_group_ids")
@@ -73,7 +78,9 @@ class SettingsRepository @Inject constructor(
             autoMirrorGroupShare = prefs[Keys.AUTO_MIRROR_GROUP] ?: true,
             dailyReminderEnabled = prefs[Keys.DAILY_REMINDER] ?: false,
             dailyReminderHour = prefs[Keys.DAILY_REMINDER_HOUR] ?: 21,
-            dailyReminderMinute = prefs[Keys.DAILY_REMINDER_MINUTE] ?: 0
+            dailyReminderMinute = prefs[Keys.DAILY_REMINDER_MINUTE] ?: 0,
+            biometricLockEnabled = prefs[Keys.BIOMETRIC_LOCK] ?: false,
+            activeProfileId = prefs[Keys.ACTIVE_PROFILE_ID] ?: 1L
         )
     }
 
@@ -110,6 +117,14 @@ class SettingsRepository @Inject constructor(
             it[Keys.DAILY_REMINDER_HOUR] = hour.coerceIn(0, 23)
             it[Keys.DAILY_REMINDER_MINUTE] = minute.coerceIn(0, 59)
         }
+    }
+
+    suspend fun setBiometricLockEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.BIOMETRIC_LOCK] = enabled }
+    }
+
+    suspend fun setActiveProfileId(profileId: Long) {
+        context.dataStore.edit { it[Keys.ACTIVE_PROFILE_ID] = profileId }
     }
 
     suspend fun setDemoIds(ids: DemoIds) {

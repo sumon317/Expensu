@@ -1,20 +1,28 @@
 package com.expensu.app
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoGraph
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,9 +36,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.fragment.app.FragmentActivity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -45,10 +58,14 @@ import com.expensu.app.ui.dashboard.DashboardScreen
 import com.expensu.app.ui.groups.GroupDetailScreen
 import com.expensu.app.ui.groups.GroupsScreen
 import com.expensu.app.ui.insights.InsightsScreen
+import com.expensu.app.ui.loans.LoansScreen
 import com.expensu.app.ui.navigation.Routes
+import com.expensu.app.ui.planning.GoalsBudgetsScreen
 import com.expensu.app.ui.recurring.RecurringScreen
+import com.expensu.app.ui.refunds.RefundCenterScreen
 import com.expensu.app.ui.settings.SettingsScreen
 import com.expensu.app.ui.theme.ExpensuTheme
+import com.expensu.app.ui.wealth.WealthScreen
 import dagger.hilt.android.AndroidEntryPoint
 
 private data class BottomNavDest(
@@ -59,25 +76,43 @@ private data class BottomNavDest(
 
 private val TOP_DESTINATIONS = listOf(
     BottomNavDest(Routes.TODAY, "Today", Icons.Rounded.Home),
+    BottomNavDest(Routes.WEALTH, "Wealth", Icons.Rounded.AccountBalanceWallet),
     BottomNavDest(Routes.GROUPS, "Groups", Icons.Rounded.Group),
     BottomNavDest(Routes.INSIGHTS, "Insights", Icons.Rounded.AutoGraph),
     BottomNavDest(Routes.VAULT, "Vault", Icons.Rounded.Tune)
 )
 
+data class DeepLinkAddPayload(
+    val type: String? = null,
+    val amount: String? = null,
+    val category: String? = null,
+    val note: String? = null
+)
+
 @Composable
 fun ExpensuNavHost(
     openRoute: String? = null,
-    onRouteHandled: () -> Unit = {}
+    deepLinkAdd: DeepLinkAddPayload? = null,
+    onRouteHandled: () -> Unit = {},
+    onDeepLinkConsumed: () -> Unit = {}
 ) {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
-    val showBottomBar = currentRoute in setOf(Routes.TODAY, Routes.GROUPS, Routes.INSIGHTS, Routes.VAULT)
+    val showBottomBar = currentRoute in setOf(
+        Routes.TODAY, Routes.WEALTH, Routes.GROUPS, Routes.INSIGHTS, Routes.VAULT
+    )
 
     LaunchedEffect(openRoute) {
         if (openRoute != null) {
             navController.navigate(openRoute)
             onRouteHandled()
+        }
+    }
+
+    LaunchedEffect(deepLinkAdd) {
+        if (deepLinkAdd != null) {
+            navController.navigate(Routes.ADD)
         }
     }
 
@@ -122,7 +157,7 @@ fun ExpensuNavHost(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = if (showBottomBar) innerPadding.calculateBottomPadding() else innerPadding.calculateBottomPadding())
+                .padding(bottom = innerPadding.calculateBottomPadding())
         ) {
             NavHost(navController = navController, startDestination = Routes.TODAY) {
                 composable(Routes.TODAY) {
@@ -131,6 +166,14 @@ fun ExpensuNavHost(
                         onEditClick = { id -> navController.navigate(Routes.edit(id)) },
                         onOpenRecurring = { navController.navigate(Routes.RECURRING) },
                         onOpenGroups = { switchTab(Routes.GROUPS) }
+                    )
+                }
+                composable(Routes.WEALTH) {
+                    WealthScreen(
+                        onOpenGoalsBudgets = { navController.navigate(Routes.GOALS_BUDGETS) },
+                        onOpenLoans = { navController.navigate(Routes.LOANS) },
+                        onOpenRefunds = { navController.navigate(Routes.REFUNDS) },
+                        onOpenRecurring = { navController.navigate(Routes.RECURRING) }
                     )
                 }
                 composable(Routes.GROUPS) {
@@ -147,7 +190,16 @@ fun ExpensuNavHost(
                     )
                 }
                 composable(Routes.ADD) {
-                    AddTransactionScreen(onNavigateBack = { navController.popBackStack() })
+                    AddTransactionScreen(
+                        onNavigateBack = {
+                            onDeepLinkConsumed()
+                            navController.popBackStack()
+                        },
+                        prefillType = deepLinkAdd?.type,
+                        prefillAmount = deepLinkAdd?.amount,
+                        prefillCategory = deepLinkAdd?.category,
+                        prefillNote = deepLinkAdd?.note
+                    )
                 }
                 composable(
                     route = Routes.EDIT,
@@ -168,21 +220,32 @@ fun ExpensuNavHost(
                 composable(Routes.RECURRING) {
                     RecurringScreen(onBack = { navController.popBackStack() })
                 }
+                composable(Routes.GOALS_BUDGETS) {
+                    GoalsBudgetsScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Routes.LOANS) {
+                    LoansScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Routes.REFUNDS) {
+                    RefundCenterScreen(onBack = { navController.popBackStack() })
+                }
             }
         }
     }
 }
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     private var pendingRoute by mutableStateOf<String?>(null)
+    private var pendingDeepLinkAdd by mutableStateOf<DeepLinkAddPayload?>(null)
+    private var unlockedThisSession by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        pendingRoute = intent?.getStringExtra(EXTRA_OPEN_ROUTE)
+        handleIncomingIntent(intent)
         setContent {
             val mainViewModel: MainViewModel = hiltViewModel()
             val settings by mainViewModel.settings.collectAsStateWithLifecycle()
@@ -195,10 +258,46 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.surface
                 ) {
-                    ExpensuNavHost(
-                        openRoute = pendingRoute,
-                        onRouteHandled = { pendingRoute = null }
-                    )
+                    val isLocked = settings.biometricLockEnabled && !unlockedThisSession
+                    if (isLocked) {
+                        LaunchedEffect(Unit) { triggerBiometricPrompt() }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(32.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                Icons.Rounded.Fingerprint,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(64.dp)
+                            )
+                            Text(
+                                text = "Expensu is Locked",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)
+                            )
+                            Text(
+                                text = "Authenticate with biometrics or device PIN to view your finances.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 24.dp)
+                            )
+                            Button(onClick = { triggerBiometricPrompt() }, shape = CircleShape) {
+                                Text("Unlock")
+                            }
+                        }
+                    } else {
+                        ExpensuNavHost(
+                            openRoute = pendingRoute,
+                            deepLinkAdd = pendingDeepLinkAdd,
+                            onRouteHandled = { pendingRoute = null },
+                            onDeepLinkConsumed = { pendingDeepLinkAdd = null }
+                        )
+                    }
                 }
             }
         }
@@ -207,7 +306,45 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        pendingRoute = intent.getStringExtra(EXTRA_OPEN_ROUTE)
+        handleIncomingIntent(intent)
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        pendingRoute = intent?.getStringExtra(EXTRA_OPEN_ROUTE)
+        val uri: Uri? = intent?.data
+        if (uri != null && uri.scheme == "expensu" && uri.host == "add") {
+            pendingDeepLinkAdd = DeepLinkAddPayload(
+                type = uri.getQueryParameter("type"),
+                amount = uri.getQueryParameter("amount"),
+                category = uri.getQueryParameter("category"),
+                note = uri.getQueryParameter("note")
+            )
+        }
+    }
+
+    private fun triggerBiometricPrompt() {
+        val manager = BiometricManager.from(this)
+        val authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK or
+            BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        if (manager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
+            unlockedThisSession = true
+            return
+        }
+        val prompt = BiometricPrompt(
+            this,
+            ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    unlockedThisSession = true
+                }
+            }
+        )
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Unlock Expensu")
+            .setSubtitle("Verify your identity to access your local ledger")
+            .setAllowedAuthenticators(authenticators)
+            .build()
+        prompt.authenticate(info)
     }
 
     companion object {

@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -29,12 +28,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,6 +50,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -72,6 +77,7 @@ import com.expensu.app.ui.components.PaymentMethodIcon
 import com.expensu.app.ui.components.ReceiptDialog
 import com.expensu.app.ui.theme.expenseColor
 import com.expensu.app.ui.theme.incomeColor
+import com.expensu.app.ui.theme.splitColor
 import com.expensu.app.util.CategoryCatalog
 import com.expensu.app.util.CurrencyFormatter
 import java.time.Instant
@@ -87,11 +93,16 @@ private val QUICK_INCREMENTS = listOf(50.0, 100.0, 200.0, 500.0)
 @Composable
 fun AddTransactionScreen(
     onNavigateBack: () -> Unit = {},
+    prefillType: String? = null,
+    prefillAmount: String? = null,
+    prefillCategory: String? = null,
+    prefillNote: String? = null,
     viewModel: AddTransactionViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val creditCards by viewModel.creditCards.collectAsStateWithLifecycle()
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
+    val templates by viewModel.templates.collectAsStateWithLifecycle()
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
     val haptics = LocalHapticFeedback.current
@@ -99,6 +110,14 @@ fun AddTransactionScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var showOperators by remember { mutableStateOf(true) }
     var showReceipt by remember { mutableStateOf(false) }
+    var showMoreDetails by remember { mutableStateOf(false) }
+    var showSaveTemplateDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(prefillType, prefillAmount, prefillCategory, prefillNote) {
+        if (prefillType != null || prefillAmount != null || prefillCategory != null || prefillNote != null) {
+            viewModel.applyDeepLinkPrefill(prefillType, prefillAmount, prefillCategory, prefillNote)
+        }
+    }
 
     val voiceLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -138,6 +157,9 @@ fun AddTransactionScreen(
     val categories = remember(state.type) {
         if (state.type == "income") CategoryCatalog.incomeCategories else CategoryCatalog.expenseCategories
     }
+    val subCategories = remember(state.category) {
+        CategoryCatalog.subCategoriesFor(state.category)
+    }
     val dateLabel = remember(state.dateMillis) {
         Instant.ofEpochMilli(state.dateMillis)
             .atZone(ZoneId.systemDefault())
@@ -164,6 +186,9 @@ fun AddTransactionScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showSaveTemplateDialog = true }) {
+                        Icon(Icons.Rounded.BookmarkAdd, contentDescription = "Save as template")
+                    }
                     IconButton(onClick = { showOperators = !showOperators }) {
                         Icon(
                             Icons.Rounded.Calculate,
@@ -181,6 +206,19 @@ fun AddTransactionScreen(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // One-tap Templates Strip (Paisa-inspired)
+                if (templates.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(templates, key = { it.id }) { tpl ->
+                            AssistChip(
+                                onClick = { viewModel.applyTemplate(tpl) },
+                                label = { Text("${tpl.name} · ${CurrencyFormatter.formatCompact(tpl.amount, state.currencyCode)}") },
+                                shape = CircleShape
+                            )
+                        }
+                    }
+                }
+
                 // Smart Voice / Quick Natural Parse Bar
                 OutlinedTextField(
                     value = state.quickPhrase,
@@ -209,14 +247,17 @@ fun AddTransactionScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // Expense / Income Toggle + Date Chip
+                // Expense / Income / Transfer Toggle + Date Chip
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("expense" to "Expense", "income" to "Income").forEach { (key, label) ->
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        items(listOf("expense" to "Expense", "income" to "Income", "transfer" to "Transfer")) { (key, label) ->
                             FilterChip(
                                 selected = state.type == key,
                                 onClick = { viewModel.onTypeChange(key) },
@@ -250,10 +291,15 @@ fun AddTransactionScreen(
                     ) {
                         val symbol = CurrencyFormatter.symbolFor(state.currencyCode)
                         val displayExpr = state.expressionInput.ifBlank { "0" }
+                        val heroColor = when (state.type) {
+                            "income" -> incomeColor()
+                            "transfer" -> splitColor()
+                            else -> expenseColor()
+                        }
                         Text(
                             text = "$symbol $displayExpr",
                             style = MaterialTheme.typography.displayLarge,
-                            color = if (state.type == "expense") expenseColor() else incomeColor(),
+                            color = heroColor,
                             textAlign = TextAlign.End,
                             maxLines = 2
                         )
@@ -286,59 +332,77 @@ fun AddTransactionScreen(
                     }
                 }
 
-                // Category Avatar Carousel
-                Text(
-                    text = "Category",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(categories) { cat ->
-                        val selected = state.category.equals(cat.name, ignoreCase = true)
-                        Surface(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(18.dp))
-                                .clickable { viewModel.onCategoryChange(cat.name) },
-                            shape = RoundedCornerShape(18.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                // Category + Sub-category Carousel (hidden for transfers)
+                if (state.type != "transfer") {
+                    Text(
+                        text = "Category",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(categories) { cat ->
+                            val selected = state.category.equals(cat.name, ignoreCase = true)
+                            Surface(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .clickable { viewModel.onCategoryChange(cat.name) },
+                                shape = RoundedCornerShape(18.dp),
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow
                             ) {
-                                CategoryAvatar(categoryName = cat.name, size = 30.dp)
-                                Text(
-                                    text = cat.name,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    CategoryAvatar(categoryName = cat.name, size = 30.dp)
+                                    Text(
+                                        text = cat.name,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (subCategories.isNotEmpty()) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(subCategories) { sub ->
+                                val selected = state.subCategory.equals(sub, ignoreCase = true)
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { viewModel.onSubCategoryChange(if (selected) "" else sub) },
+                                    label = { Text(sub) },
+                                    shape = CircleShape
                                 )
                             }
                         }
                     }
                 }
 
-                // Payment Method & Optional Credit Card
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(PAYMENT_METHODS) { method ->
-                        FilterChip(
-                            selected = state.paymentMethod == method,
-                            onClick = { viewModel.onPaymentMethodChange(method) },
-                            label = { Text(method) },
-                            leadingIcon = {
-                                PaymentMethodIcon(
-                                    method = method,
-                                    currencyCode = state.currencyCode
-                                )
-                            },
-                            shape = CircleShape
-                        )
+                // Payment Method
+                if (state.type != "transfer") {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(PAYMENT_METHODS) { method ->
+                            FilterChip(
+                                selected = state.paymentMethod == method,
+                                onClick = { viewModel.onPaymentMethodChange(method) },
+                                label = { Text(method) },
+                                leadingIcon = {
+                                    PaymentMethodIcon(
+                                        method = method,
+                                        currencyCode = state.currencyCode
+                                    )
+                                },
+                                shape = CircleShape
+                            )
+                        }
                     }
                 }
 
                 if (accounts.isNotEmpty()) {
                     Text(
-                        text = "Account",
+                        text = if (state.type == "transfer") "From Account" else "Account",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -361,9 +425,36 @@ fun AddTransactionScreen(
                             )
                         }
                     }
+
+                    if (state.type == "transfer") {
+                        Text(
+                            text = "To Account",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(accounts.filter { it.id != state.accountId }) { account ->
+                                val selected = state.toAccountId == account.id
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = {
+                                        viewModel.onToAccountSelected(if (selected) null else account)
+                                    },
+                                    label = { Text(account.name) },
+                                    leadingIcon = {
+                                        PaymentMethodIcon(
+                                            method = account.type,
+                                            currencyCode = state.currencyCode
+                                        )
+                                    },
+                                    shape = CircleShape
+                                )
+                            }
+                        }
+                    }
                 }
 
-                if (state.paymentMethod == "Card" && creditCards.isNotEmpty()) {
+                if (state.type != "transfer" && state.paymentMethod == "Card" && creditCards.isNotEmpty()) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(creditCards) { card ->
                             FilterChip(
@@ -378,7 +469,7 @@ fun AddTransactionScreen(
                     }
                 }
 
-                // Note, Place & Attachment
+                // Note & Place
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -402,6 +493,84 @@ fun AddTransactionScreen(
                     )
                 }
 
+                // Collapsible Paisa + Fold Metadata (Tags, Person, Asset, Refundable)
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showMoreDetails = !showMoreDetails }
+                                .padding(vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Tags, Person, Asset & Refundable",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Icon(
+                                if (showMoreDetails) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                contentDescription = null
+                            )
+                        }
+                        if (showMoreDetails) {
+                            Column(
+                                modifier = Modifier.padding(bottom = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = state.tagsCsv,
+                                    onValueChange = viewModel::onTagsChange,
+                                    label = { Text("Tags (comma separated, e.g. work, tax)") },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        value = state.personName,
+                                        onValueChange = viewModel::onPersonChange,
+                                        label = { Text("Person") },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    OutlinedTextField(
+                                        value = state.assetName,
+                                        onValueChange = viewModel::onAssetChange,
+                                        label = { Text("Asset (e.g. Car)") },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                if (state.type == "expense") {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("Refundable / Reimbursable", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                            Text("Track in Refund Center to match reimbursements", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        Switch(
+                                            checked = state.isRefundable,
+                                            onCheckedChange = viewModel::onRefundableChange
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Attachment
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -461,6 +630,31 @@ fun AddTransactionScreen(
         ReceiptDialog(
             uriString = state.attachmentUri,
             onDismiss = { showReceipt = false }
+        )
+    }
+
+    if (showSaveTemplateDialog) {
+        var tplName by remember { mutableStateOf(state.note.ifBlank { state.category }) }
+        AlertDialog(
+            onDismissRequest = { showSaveTemplateDialog = false },
+            title = { Text("Save as Quick Template") },
+            text = {
+                OutlinedTextField(
+                    value = tplName,
+                    onValueChange = { tplName = it },
+                    label = { Text("Template name (e.g. Morning Coffee, Rent)") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    viewModel.saveCurrentAsTemplate(tplName)
+                    showSaveTemplateDialog = false
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSaveTemplateDialog = false }) { Text("Cancel") }
+            }
         )
     }
 

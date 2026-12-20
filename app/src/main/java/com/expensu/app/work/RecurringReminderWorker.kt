@@ -28,7 +28,7 @@ class RecurringReminderWorker(
 
     override suspend fun doWork(): Result {
         val db = Room.databaseBuilder(applicationContext, AppDatabase::class.java, "expensu.db")
-            .addMigrations(DbMigrations.MIGRATION_4_5)
+            .addMigrations(*DbMigrations.ALL)
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
         return try {

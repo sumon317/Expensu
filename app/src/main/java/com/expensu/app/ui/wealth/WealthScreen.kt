@@ -1,0 +1,779 @@
+package com.expensu.app.ui.wealth
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.HealthAndSafety
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.expensu.app.data.local.entity.InsurancePolicyEntity
+import com.expensu.app.data.local.entity.InvestmentEntity
+import com.expensu.app.ui.theme.expenseColor
+import com.expensu.app.ui.theme.incomeColor
+import com.expensu.app.ui.theme.warningColor
+import com.expensu.app.util.CurrencyFormatter
+import com.expensu.app.util.MoneyParser
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun WealthScreen(
+    onOpenGoalsBudgets: () -> Unit,
+    onOpenLoans: () -> Unit,
+    onOpenRefunds: () -> Unit,
+    onOpenRecurring: () -> Unit,
+    viewModel: WealthViewModel = hiltViewModel()
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var editingInvestment by remember { mutableStateOf<InvestmentEntity?>(null) }
+    var showInvestmentSheet by remember { mutableStateOf(false) }
+    var editingPolicy by remember { mutableStateOf<InsurancePolicyEntity?>(null) }
+    var showPolicySheet by remember { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = {
+                Column {
+                    Text(
+                        text = "Wealth & Net Worth",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Assets, investments, insurance & planning",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+        )
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // 1. Fold-style Net Worth Hero Card
+            item(key = "net_worth_hero") {
+                val nw = state.netWorth
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "NET WORTH",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                        )
+                        Text(
+                            text = CurrencyFormatter.format(nw.netWorth, state.currencyCode),
+                            style = MaterialTheme.typography.displaySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Assets", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    text = CurrencyFormatter.format(nw.totalAssets, state.currencyCode),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = incomeColor()
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Liabilities", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    text = CurrencyFormatter.format(nw.totalLiabilities, state.currencyCode),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = expenseColor()
+                                )
+                            }
+                        }
+                        val denom = (nw.totalAssets + nw.totalLiabilities).coerceAtLeast(1.0)
+                        val assetRatio = (nw.totalAssets / denom).toFloat().coerceIn(0f, 1f)
+                        LinearProgressIndicator(
+                            progress = { assetRatio },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                            color = incomeColor(),
+                            trackColor = expenseColor().copy(alpha = 0.35f)
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                "Liquid ${CurrencyFormatter.format(nw.liquidCashAndBank, state.currencyCode)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                "Invested ${CurrencyFormatter.format(nw.investmentsValue, state.currencyCode)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 2. Quick Hub Cards (Goals/Budgets, Loans, Refund Center, Bill Calendar)
+            item(key = "hub_grid") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        HubTile(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Rounded.Flag,
+                            title = "Goals & Budgets",
+                            subtitle = "${state.activeGoalsCount} active goals",
+                            onClick = onOpenGoalsBudgets
+                        )
+                        HubTile(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Rounded.AccountBalance,
+                            title = "Loans & Debts",
+                            subtitle = "${state.activeLoansCount} open records",
+                            onClick = onOpenLoans
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        HubTile(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Rounded.Replay,
+                            title = "Refund Center",
+                            subtitle = if (state.refundSummary.pendingRefund > 0) {
+                                "${CurrencyFormatter.format(state.refundSummary.pendingRefund, state.currencyCode)} pending"
+                            } else {
+                                "All settled"
+                            },
+                            onClick = onOpenRefunds
+                        )
+                        HubTile(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                            title = "Bill Calendar",
+                            subtitle = "EMIs, cards & bills",
+                            onClick = onOpenRecurring
+                        )
+                    }
+                }
+            }
+
+            // 3. Investments Portfolio Header
+            item(key = "portfolio_header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text(
+                            text = "Investments & Assets",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        val p = state.portfolio
+                        if (state.investments.isNotEmpty()) {
+                            val sign = if (p.totalProfitLoss >= 0) "+" else ""
+                            Text(
+                                text = "${CurrencyFormatter.format(p.totalCurrentValue, state.currencyCode)} ($sign${String.format(Locale.US, "%.1f%%", p.returnPct)})",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (p.totalProfitLoss >= 0) incomeColor() else expenseColor()
+                            )
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            editingInvestment = null
+                            showInvestmentSheet = true
+                        },
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text("Add")
+                    }
+                }
+            }
+
+            if (state.portfolio.allocations.isNotEmpty()) {
+                item(key = "alloc_chips") {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        state.portfolio.allocations.forEach { slice ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                            ) {
+                                Text(
+                                    text = "${slice.assetType} · ${String.format(Locale.US, "%.0f%%", slice.sharePct)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (state.investments.isEmpty()) {
+                item(key = "inv_empty") {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("Track MF, Stocks, EPF, NPS, FD, PPF, RD, Gold & more", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Add holdings manually to calculate your full net worth and portfolio P&L 100% offline.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            } else {
+                items(state.investments, key = { "inv_${it.id}" }) { inv ->
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                editingInvestment = inv
+                                showInvestmentSheet = true
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.TrendingUp,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = inv.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = listOf(inv.assetType, inv.institution).filter { it.isNotBlank() }.joinToString(" · "),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = CurrencyFormatter.format(inv.currentValue, state.currencyCode),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                val pnl = inv.profitLoss
+                                val sign = if (pnl >= 0) "+" else ""
+                                Text(
+                                    text = "$sign${CurrencyFormatter.format(pnl, state.currencyCode)} (${String.format(Locale.US, "%.1f%%", inv.returnPct)})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (pnl >= 0) incomeColor() else expenseColor()
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. Insurance Policies Section
+            item(key = "insurance_header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text(
+                            text = "Insurance Policies",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (state.totalSumAssured > 0) {
+                            Text(
+                                text = "Total cover: ${CurrencyFormatter.format(state.totalSumAssured, state.currencyCode)}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            editingPolicy = null
+                            showPolicySheet = true
+                        },
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text("Add")
+                    }
+                }
+            }
+
+            if (state.policies.isEmpty()) {
+                item(key = "ins_empty") {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Keep Health, Term Life, and Vehicle policies with sum assured and renewal reminders in one offline vault.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                }
+            } else {
+                items(state.policies, key = { "pol_${it.id}" }) { pol ->
+                    val renewalLocal = Instant.ofEpochMilli(pol.renewalDate).atZone(ZoneId.systemDefault()).toLocalDate()
+                    val daysLeft = ChronoUnit.DAYS.between(LocalDate.now(), renewalLocal)
+                    val renewalText = renewalLocal.format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.US))
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                editingPolicy = pol
+                                showPolicySheet = true
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.HealthAndSafety,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.tertiary
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(pol.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "${pol.policyType} · ${pol.insurer.ifBlank { "Insurer" }} · Cover ${CurrencyFormatter.format(pol.sumAssured, state.currencyCode)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "Renews $renewalText (${if (daysLeft >= 0) "in $daysLeft days" else "overdue"})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (daysLeft <= 30) warningColor() else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = CurrencyFormatter.format(pol.premiumAmount, state.currencyCode),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = pol.frequency,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showInvestmentSheet) {
+        InvestmentEditorSheet(
+            initial = editingInvestment,
+            onDismiss = { showInvestmentSheet = false },
+            onSave = {
+                viewModel.saveInvestment(it)
+                showInvestmentSheet = false
+            },
+            onDelete = editingInvestment?.let { item ->
+                {
+                    viewModel.deleteInvestment(item.id)
+                    showInvestmentSheet = false
+                }
+            }
+        )
+    }
+
+    if (showPolicySheet) {
+        InsuranceEditorSheet(
+            initial = editingPolicy,
+            onDismiss = { showPolicySheet = false },
+            onSave = {
+                viewModel.savePolicy(it)
+                showPolicySheet = false
+            },
+            onDelete = editingPolicy?.let { pol ->
+                {
+                    viewModel.deletePolicy(pol.id)
+                    showPolicySheet = false
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun HubTile(
+    modifier: Modifier,
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier.clickable(onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun InvestmentEditorSheet(
+    initial: InvestmentEntity?,
+    onDismiss: () -> Unit,
+    onSave: (InvestmentEntity) -> Unit,
+    onDelete: (() -> Unit)?
+) {
+    var name by remember { mutableStateOf(initial?.name ?: "") }
+    var assetType by remember { mutableStateOf(initial?.assetType ?: "Mutual Fund") }
+    var institution by remember { mutableStateOf(initial?.institution ?: "") }
+    var invested by remember { mutableStateOf(initial?.investedAmount?.toString() ?: "") }
+    var current by remember { mutableStateOf(initial?.currentValue?.toString() ?: "") }
+    var note by remember { mutableStateOf(initial?.note ?: "") }
+
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    if (initial == null) "Add Investment / Asset" else "Edit Holding",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                if (onDelete != null) {
+                    IconButton(onClick = onDelete) {
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = expenseColor())
+                    }
+                }
+            }
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Holding name (e.g. Nifty 50 Index, SBI FD)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                InvestmentEntity.ASSET_TYPES.forEach { t ->
+                    FilterChip(
+                        selected = assetType == t,
+                        onClick = { assetType = t },
+                        label = { Text(t) }
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = institution,
+                onValueChange = { institution = it },
+                label = { Text("Broker / Bank (optional, e.g. Zerodha, Groww)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = invested,
+                    onValueChange = { invested = it },
+                    label = { Text("Invested") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = current,
+                    onValueChange = { current = it },
+                    label = { Text("Current Value") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            OutlinedTextField(
+                value = note,
+                onValueChange = { note = it },
+                label = { Text("Note / folio / interest rate (optional)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Button(
+                onClick = {
+                    val invAmt = MoneyParser.parse(invested) ?: 0.0
+                    val curAmt = MoneyParser.parse(current) ?: invAmt
+                    if (name.isNotBlank() && curAmt >= 0.0) {
+                        onSave(
+                            (initial ?: InvestmentEntity(name = "", investedAmount = 0.0, currentValue = 0.0)).copy(
+                                name = name.trim(),
+                                assetType = assetType,
+                                institution = institution.trim(),
+                                investedAmount = invAmt,
+                                currentValue = curAmt,
+                                note = note.trim()
+                            )
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Text("Save Holding")
+            }
+            Spacer(Modifier.height(20.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun InsuranceEditorSheet(
+    initial: InsurancePolicyEntity?,
+    onDismiss: () -> Unit,
+    onSave: (InsurancePolicyEntity) -> Unit,
+    onDelete: (() -> Unit)?
+) {
+    var title by remember { mutableStateOf(initial?.title ?: "") }
+    var policyType by remember { mutableStateOf(initial?.policyType ?: "Health") }
+    var insurer by remember { mutableStateOf(initial?.insurer ?: "") }
+    var sumAssured by remember { mutableStateOf(initial?.sumAssured?.toString() ?: "") }
+    var premium by remember { mutableStateOf(initial?.premiumAmount?.toString() ?: "") }
+    var daysUntilRenewal by remember {
+        val defaultDays = if (initial != null) {
+            ChronoUnit.DAYS.between(
+                LocalDate.now(),
+                Instant.ofEpochMilli(initial.renewalDate).atZone(ZoneId.systemDefault()).toLocalDate()
+            ).toString()
+        } else "180"
+        mutableStateOf(defaultDays)
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    if (initial == null) "Add Insurance Policy" else "Edit Policy",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                if (onDelete != null) {
+                    IconButton(onClick = onDelete) {
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = expenseColor())
+                    }
+                }
+            }
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it },
+                label = { Text("Policy name (e.g. Family Floater, Term Plan)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                InsurancePolicyEntity.POLICY_TYPES.forEach { t ->
+                    FilterChip(selected = policyType == t, onClick = { policyType = t }, label = { Text(t) })
+                }
+            }
+            OutlinedTextField(
+                value = insurer,
+                onValueChange = { insurer = it },
+                label = { Text("Insurer (e.g. HDFC Ergo, LIC, Star Health)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = sumAssured,
+                    onValueChange = { sumAssured = it },
+                    label = { Text("Sum Assured") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = premium,
+                    onValueChange = { premium = it },
+                    label = { Text("Premium") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            OutlinedTextField(
+                value = daysUntilRenewal,
+                onValueChange = { daysUntilRenewal = it },
+                label = { Text("Days until next renewal") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Button(
+                onClick = {
+                    val cover = MoneyParser.parse(sumAssured) ?: 0.0
+                    val prem = MoneyParser.parse(premium) ?: 0.0
+                    val days = daysUntilRenewal.toLongOrNull() ?: 365L
+                    val renewalMillis = LocalDate.now().plusDays(days)
+                        .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    if (title.isNotBlank() && prem >= 0.0) {
+                        onSave(
+                            (initial ?: InsurancePolicyEntity(
+                                title = "",
+                                sumAssured = 0.0,
+                                premiumAmount = 0.0,
+                                renewalDate = renewalMillis
+                            )).copy(
+                                title = title.trim(),
+                                policyType = policyType,
+                                insurer = insurer.trim(),
+                                sumAssured = cover,
+                                premiumAmount = prem,
+                                renewalDate = renewalMillis
+                            )
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Text("Save Policy")
+            }
+            Spacer(Modifier.height(20.dp))
+        }
+    }
+}

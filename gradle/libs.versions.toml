@@ -13,6 +13,7 @@ core-ktx = "1.17.0"
 activity-compose = "1.13.0"
 # Splash screen API (installSplashScreen) — latest stable.
 core-splashscreen = "1.2.0"
+biometric = "1.1.0"
 # 2.11.0 requires compileSdk 37 + AGP 9.1; 2.10.0 is the newest lifecycle on the AGP-8 path
 lifecycle = "2.10.0"
 navigation-compose = "2.9.8" # do not use 2.10.x (requires AGP 9.2)
@@ -49,6 +50,7 @@ mockk = "1.14.11"
 # Core + lifecycle
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "core-ktx" }
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "core-splashscreen" }
+androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activity-compose" }
 androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
 androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycle" }

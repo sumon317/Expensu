@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.expensu.app.data.local.entity.AccountEntity
 import com.expensu.app.data.local.entity.RecurringBillEntity
 import com.expensu.app.data.local.entity.TransactionEntity
+import com.expensu.app.data.local.entity.TransactionTemplateEntity
 import com.expensu.app.data.repository.AccountRepository
+import com.expensu.app.data.repository.PlanningRepository
 import com.expensu.app.data.repository.RecurringRepository
 import com.expensu.app.data.repository.SettingsRepository
 import com.expensu.app.data.repository.TransactionRepository
@@ -30,12 +32,20 @@ data class AddTransactionUiState(
     val expressionInput: String = "",
     val evaluatedAmount: Double? = null,
     val currencyCode: String = "INR",
+    val activeProfileId: Long = 1L,
     val category: String = "Food",
+    val subCategory: String = "",
     val dateMillis: Long = System.currentTimeMillis(),
     val note: String = "",
     val place: String = "",
+    val tagsCsv: String = "",
+    val personName: String = "",
+    val assetName: String = "",
+    val isRefundable: Boolean = false,
+    val refundedAmount: Double = 0.0,
     val paymentMethod: String = "UPI",
     val accountId: Long? = null,
+    val toAccountId: Long? = null,
     val attachmentUri: String = "",
     val creditCardId: Long? = null,
     val quickPhrase: String = "",
@@ -49,6 +59,7 @@ data class AddTransactionUiState(
 @HiltViewModel
 class AddTransactionViewModel @Inject constructor(
     private val transactions: TransactionRepository,
+    private val planningRepo: PlanningRepository,
     recurringRepo: RecurringRepository,
     settingsRepo: SettingsRepository,
     accountRepo: AccountRepository,
@@ -72,13 +83,16 @@ class AddTransactionViewModel @Inject constructor(
     val accounts: StateFlow<List<AccountEntity>> = accountRepo.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val templates: StateFlow<List<TransactionTemplateEntity>> = planningRepo.observeTemplates()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     private val _saved = MutableStateFlow(false)
     val saved: StateFlow<Boolean> = _saved.asStateFlow()
 
     init {
         viewModelScope.launch {
             settingsRepo.settingsFlow.collect { s ->
-                _uiState.update { it.copy(currencyCode = s.currencyCode) }
+                _uiState.update { it.copy(currencyCode = s.currencyCode, activeProfileId = s.activeProfileId) }
             }
         }
         if (editingId != null) {
@@ -101,11 +115,18 @@ class AddTransactionViewModel @Inject constructor(
                                 expressionInput = formatted,
                                 evaluatedAmount = tx.amount,
                                 category = tx.category,
+                                subCategory = tx.subCategory,
                                 dateMillis = tx.date,
                                 note = tx.note,
                                 place = tx.place,
+                                tagsCsv = tx.tagsCsv,
+                                personName = tx.personName,
+                                assetName = tx.assetName,
+                                isRefundable = tx.isRefundable,
+                                refundedAmount = tx.refundedAmount,
                                 paymentMethod = tx.paymentMethod,
                                 accountId = tx.accountId,
+                                toAccountId = tx.toAccountId,
                                 attachmentUri = tx.attachmentUri,
                                 creditCardId = tx.creditCardId,
                                 isLoading = false
@@ -127,12 +148,34 @@ class AddTransactionViewModel @Inject constructor(
         }
     }
 
+    fun applyDeepLinkPrefill(type: String?, amount: String?, category: String?, note: String?) {
+        if (editingId != null) return
+        val parsedAmt = amount?.let { MoneyParser.parse(it) }
+        _uiState.update { state ->
+            state.copy(
+                type = when (type?.lowercase()) {
+                    "income" -> "income"
+                    "transfer" -> "transfer"
+                    "expense" -> "expense"
+                    else -> state.type
+                },
+                expressionInput = parsedAmt?.let { ExpressionEvaluator.formatResult(it) } ?: state.expressionInput,
+                evaluatedAmount = parsedAmt ?: state.evaluatedAmount,
+                category = category?.takeIf { it.isNotBlank() } ?: state.category,
+                note = note?.takeIf { it.isNotBlank() } ?: state.note
+            )
+        }
+    }
+
     fun onTypeChange(type: String) {
         _uiState.update { state ->
-            val nextCategory = if (type == "income" && state.category == "Food") "Salary"
-            else if (type == "expense" && state.category == "Salary") "Food"
-            else state.category
-            state.copy(type = type, category = nextCategory, amountError = null)
+            val nextCategory = when {
+                type == "transfer" -> "Transfer"
+                type == "income" && (state.category == "Food" || state.category == "Transfer") -> "Salary"
+                type == "expense" && (state.category == "Salary" || state.category == "Transfer") -> "Food"
+                else -> state.category
+            }
+            state.copy(type = type, category = nextCategory, subCategory = "", amountError = null)
         }
     }
 
@@ -156,6 +199,59 @@ class AddTransactionViewModel @Inject constructor(
                 amountError = null
             )
         }
+    }
+
+    fun applyTemplate(t: TransactionTemplateEntity) {
+        _uiState.update { state ->
+            state.copy(
+                type = t.type,
+                expressionInput = ExpressionEvaluator.formatResult(t.amount),
+                evaluatedAmount = t.amount,
+                category = t.category,
+                subCategory = t.subCategory,
+                paymentMethod = t.paymentMethod,
+                accountId = t.accountId,
+                toAccountId = t.toAccountId,
+                note = t.note,
+                place = t.place,
+                tagsCsv = t.tagsCsv,
+                amountError = null,
+                message = "Applied template \"${t.name}\""
+            )
+        }
+    }
+
+    fun saveCurrentAsTemplate(templateName: String) {
+        val clean = templateName.trim()
+        val state = _uiState.value
+        val amt = state.evaluatedAmount ?: ExpressionEvaluator.evaluate(state.expressionInput) ?: 0.0
+        if (clean.isEmpty() || amt <= 0.0) {
+            _uiState.update { it.copy(message = "Enter a template name and amount > 0") }
+            return
+        }
+        viewModelScope.launch {
+            planningRepo.upsertTemplate(
+                TransactionTemplateEntity(
+                    name = clean,
+                    type = state.type,
+                    amount = amt,
+                    category = state.category,
+                    subCategory = state.subCategory,
+                    paymentMethod = state.paymentMethod,
+                    accountId = state.accountId,
+                    toAccountId = state.toAccountId,
+                    note = state.note.trim(),
+                    place = state.place.trim(),
+                    tagsCsv = state.tagsCsv.trim(),
+                    profileId = state.activeProfileId
+                )
+            )
+            _uiState.update { it.copy(message = "Template \"$clean\" saved") }
+        }
+    }
+
+    fun deleteTemplate(id: Long) {
+        viewModelScope.launch { planningRepo.deleteTemplate(id) }
     }
 
     fun onKeypadPress(key: String) {
@@ -212,7 +308,11 @@ class AddTransactionViewModel @Inject constructor(
     }
 
     fun onCategoryChange(cat: String) {
-        _uiState.update { it.copy(category = cat) }
+        _uiState.update { it.copy(category = cat, subCategory = "") }
+    }
+
+    fun onSubCategoryChange(sub: String) {
+        _uiState.update { it.copy(subCategory = sub) }
     }
 
     fun onDateChange(dateMillis: Long) {
@@ -225,6 +325,22 @@ class AddTransactionViewModel @Inject constructor(
 
     fun onPlaceChange(place: String) {
         _uiState.update { it.copy(place = place) }
+    }
+
+    fun onTagsChange(tags: String) {
+        _uiState.update { it.copy(tagsCsv = tags) }
+    }
+
+    fun onPersonChange(person: String) {
+        _uiState.update { it.copy(personName = person) }
+    }
+
+    fun onAssetChange(asset: String) {
+        _uiState.update { it.copy(assetName = asset) }
+    }
+
+    fun onRefundableChange(refundable: Boolean) {
+        _uiState.update { it.copy(isRefundable = refundable) }
     }
 
     fun onPaymentMethodChange(method: String) {
@@ -252,6 +368,10 @@ class AddTransactionViewModel @Inject constructor(
         }
     }
 
+    fun onToAccountSelected(account: AccountEntity?) {
+        _uiState.update { it.copy(toAccountId = account?.id) }
+    }
+
     fun onCreditCardSelected(id: Long?) {
         _uiState.update { it.copy(creditCardId = id) }
     }
@@ -276,6 +396,10 @@ class AddTransactionViewModel @Inject constructor(
             _uiState.update { it.copy(amountError = "Enter an amount greater than 0") }
             return
         }
+        if (state.type == "transfer" && (state.accountId == null || state.toAccountId == null || state.accountId == state.toAccountId)) {
+            _uiState.update { it.copy(message = "Select two different accounts (From & To) for a transfer") }
+            return
+        }
         viewModelScope.launch {
             try {
                 if (editingId != null && transactions.getById(editingId) == null) {
@@ -289,11 +413,19 @@ class AddTransactionViewModel @Inject constructor(
                     type = state.type,
                     amount = amount,
                     date = state.dateMillis,
-                    category = state.category,
+                    category = if (state.type == "transfer") "Transfer" else state.category,
+                    subCategory = state.subCategory.trim(),
                     note = state.note.trim(),
                     place = state.place.trim(),
+                    tagsCsv = state.tagsCsv.trim(),
+                    personName = state.personName.trim(),
+                    assetName = state.assetName.trim(),
+                    profileId = state.activeProfileId,
+                    isRefundable = state.type == "expense" && state.isRefundable,
+                    refundedAmount = if (state.type == "expense" && state.isRefundable) state.refundedAmount else 0.0,
                     paymentMethod = state.paymentMethod,
                     accountId = state.accountId,
+                    toAccountId = if (state.type == "transfer") state.toAccountId else null,
                     attachmentUri = state.attachmentUri,
                     creditCardId = if (state.paymentMethod == "Card") state.creditCardId else null
                 )

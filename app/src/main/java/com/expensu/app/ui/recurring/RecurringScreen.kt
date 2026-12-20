@@ -55,7 +55,12 @@ import com.expensu.app.util.BudgetPeriodCalc
 import com.expensu.app.util.CategoryCatalog
 import com.expensu.app.util.CurrencyFormatter
 import com.expensu.app.util.MoneyParser
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.text.style.TextAlign
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -93,6 +98,108 @@ fun RecurringScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Fold-style Recurring Bill Calendar
+            item(key = "bill_calendar") {
+                val zone = ZoneId.systemDefault()
+                val today = LocalDate.now(zone)
+                val firstOfMonth = today.withDayOfMonth(1)
+                val daysInMonth = today.lengthOfMonth()
+                val dueDays = remember(state.cards, state.bills) {
+                    val set = mutableSetOf<Int>()
+                    state.cards.forEach { c ->
+                        c.bill.dueDay?.let { set += it }
+                            ?: run {
+                                val d = Instant.ofEpochMilli(c.nextDueMillis).atZone(zone).toLocalDate()
+                                if (d.month == today.month && d.year == today.year) set += d.dayOfMonth
+                            }
+                    }
+                    state.bills.forEach { b ->
+                        val d = Instant.ofEpochMilli(b.second).atZone(zone).toLocalDate()
+                        if (d.month == today.month && d.year == today.year) set += d.dayOfMonth
+                    }
+                    set
+                }
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Bill Calendar · ${firstOfMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US))}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "${dueDays.size} due days",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        val leadingEmpty = (firstOfMonth.dayOfWeek.value - 1).coerceIn(0, 6)
+                        val totalCells = leadingEmpty + daysInMonth
+                        val rows = (totalCells + 6) / 7
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            listOf("M", "T", "W", "T", "F", "S", "S").forEach { d ->
+                                Text(
+                                    text = d,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                        for (r in 0 until rows) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                for (c in 0 until 7) {
+                                    val dayNum = r * 7 + c - leadingEmpty + 1
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(vertical = 2.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (dayNum in 1..daysInMonth) {
+                                            val isDue = dayNum in dueDays
+                                            val isToday = dayNum == today.dayOfMonth
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(28.dp)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        when {
+                                                            isDue -> MaterialTheme.colorScheme.primaryContainer
+                                                            isToday -> MaterialTheme.colorScheme.secondaryContainer
+                                                            else -> MaterialTheme.colorScheme.surfaceContainerLow
+                                                        }
+                                                    ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = dayNum.toString(),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = if (isDue || isToday) FontWeight.Bold else FontWeight.Normal,
+                                                    color = if (isDue) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             item(key = "cards_hdr") {
                 Text("Credit Cards & Due Dates", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }

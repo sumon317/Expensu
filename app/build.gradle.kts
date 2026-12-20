@@ -75,6 +75,7 @@ dependencies {
 
     // Splash screen (installSplashScreen + Theme.SplashScreen)
     implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.biometric)
 
     implementation(libs.bundles.compose)
     implementation(libs.compose.material.icons.core)

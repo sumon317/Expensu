@@ -5,9 +5,12 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expensu.app.data.local.entity.AccountEntity
+import com.expensu.app.data.local.entity.ProfileEntity
+import com.expensu.app.data.local.entity.TransactionEntity
 import com.expensu.app.data.local.seed.DemoDataSeeder
 import com.expensu.app.data.repository.AccountRepository
 import com.expensu.app.data.repository.AppSettings
+import com.expensu.app.data.repository.PlanningRepository
 import com.expensu.app.data.repository.SettingsRepository
 import com.expensu.app.data.repository.TransactionRepository
 import com.expensu.app.ui.theme.AppThemePalette
@@ -35,12 +38,16 @@ class SettingsViewModel @Inject constructor(
     private val settingsRepo: SettingsRepository,
     private val transactionRepo: TransactionRepository,
     private val accountRepo: AccountRepository,
+    private val planningRepo: PlanningRepository,
     private val backupHelper: BackupHelper,
     private val demoSeeder: DemoDataSeeder
 ) : ViewModel() {
 
     val settings: StateFlow<AppSettings> = settingsRepo.settingsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
+
+    val profiles: StateFlow<List<ProfileEntity>> = planningRepo.observeProfiles()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val accounts: StateFlow<List<AccountRow>> =
         combine(accountRepo.observeAll(), transactionRepo.observeAll()) { accounts, txs ->
@@ -50,6 +57,12 @@ class SettingsViewModel @Inject constructor(
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message
+
+    init {
+        viewModelScope.launch {
+            planningRepo.ensureDefaultProfile()
+        }
+    }
 
     fun dismissMessage() {
         _message.value = null
@@ -81,6 +94,49 @@ class SettingsViewModel @Inject constructor(
 
     fun setDailyReminderTime(hour: Int, minute: Int) {
         viewModelScope.launch { settingsRepo.setDailyReminderTime(hour, minute) }
+    }
+
+    fun setBiometricLockEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepo.setBiometricLockEnabled(enabled)
+            _message.value = if (enabled) "Biometric app lock enabled" else "Biometric app lock disabled"
+        }
+    }
+
+    fun selectProfile(profile: ProfileEntity) {
+        viewModelScope.launch {
+            settingsRepo.setActiveProfileId(profile.id)
+            settingsRepo.setCurrencyCode(profile.currencyCode)
+            _message.value = "Switched to ${profile.emoji} ${profile.name} (${profile.currencyCode})"
+        }
+    }
+
+    fun addProfile(name: String, emoji: String, currencyCode: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        viewModelScope.launch {
+            val id = planningRepo.upsertProfile(
+                ProfileEntity(
+                    name = clean,
+                    emoji = emoji.ifBlank { "💼" },
+                    currencyCode = currencyCode,
+                    isDefault = false
+                )
+            )
+            settingsRepo.setActiveProfileId(id)
+            settingsRepo.setCurrencyCode(currencyCode)
+            _message.value = "Created book \"$clean\""
+        }
+    }
+
+    fun deleteProfile(id: Long) {
+        viewModelScope.launch {
+            planningRepo.deleteProfile(id)
+            if (settings.value.activeProfileId == id) {
+                settingsRepo.setActiveProfileId(1L)
+            }
+            _message.value = "Profile removed"
+        }
     }
 
     fun saveAccount(existing: AccountEntity?, name: String, type: String, openingBalance: Double) {
@@ -127,6 +183,35 @@ class SettingsViewModel @Inject constructor(
                 _message.value = "Exported $count transactions to CSV"
             }.onFailure { err ->
                 _message.value = "Export failed: ${err.message}"
+            }
+        }
+    }
+
+    fun importCsvFromUri(context: Context, uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                val csv = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("Cannot read CSV file")
+                val rows = CsvExporter.parseCsvImport(csv)
+                val profileId = settings.value.activeProfileId
+                rows.forEach { row ->
+                    transactionRepo.upsert(
+                        TransactionEntity(
+                            type = "expense",
+                            amount = row.amount,
+                            date = row.dateMillis,
+                            category = row.category,
+                            note = row.title,
+                            paymentMethod = "Bank",
+                            profileId = profileId
+                        )
+                    )
+                }
+                rows.size
+            }.onSuccess { count ->
+                _message.value = "Imported $count transactions from CSV"
+            }.onFailure { err ->
+                _message.value = "CSV import failed: ${err.message}"
             }
         }
     }

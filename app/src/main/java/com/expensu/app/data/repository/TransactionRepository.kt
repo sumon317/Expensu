@@ -15,6 +15,8 @@ class TransactionRepository @Inject constructor(
     fun observeBetween(start: Long, end: Long): Flow<List<TransactionEntity>> =
         dao.observeBetween(start, end)
 
+    fun observeRefundable(): Flow<List<TransactionEntity>> = dao.observeRefundable()
+
     suspend fun getById(id: Long): TransactionEntity? = dao.getById(id)
 
     suspend fun insert(tx: TransactionEntity): Long = dao.upsert(tx)
@@ -29,5 +31,32 @@ class TransactionRepository @Inject constructor(
 
     suspend fun deleteByRecurringId(recurringId: Long) = dao.deleteByRecurringId(recurringId)
 
-    suspend fun clearAccountLink(accountId: Long) = dao.clearAccountLink(accountId)
+    suspend fun clearAccountLink(accountId: Long) {
+        dao.clearAccountLink(accountId)
+        dao.clearToAccountLink(accountId)
+    }
+
+    suspend fun recordRefund(originalTxId: Long, refundAmount: Double, note: String = "") {
+        val orig = dao.getById(originalTxId) ?: return
+        val remaining = (orig.amount - orig.refundedAmount).coerceAtLeast(0.0)
+        val effectiveAmount = refundAmount.coerceAtMost(remaining)
+        if (effectiveAmount <= 0.0) return
+        val updatedRefunded = orig.refundedAmount + effectiveAmount
+        dao.update(orig.copy(isRefundable = true, refundedAmount = updatedRefunded))
+        dao.upsert(
+            TransactionEntity(
+                type = "income",
+                amount = effectiveAmount,
+                date = System.currentTimeMillis(),
+                category = orig.category,
+                subCategory = "Refund",
+                note = note.ifBlank { "Refund: ${orig.note.ifBlank { orig.category }}" },
+                place = orig.place,
+                paymentMethod = orig.paymentMethod,
+                accountId = orig.accountId,
+                profileId = orig.profileId,
+                refundOfTransactionId = orig.id
+            )
+        )
+    }
 }
