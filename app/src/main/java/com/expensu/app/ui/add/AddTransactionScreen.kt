@@ -490,6 +490,22 @@ fun AddTransactionScreen(
                     )
                 }
 
+                // Autofill hint learned from similar past transactions (Paisa-style)
+                state.autoSuggestion?.let { s ->
+                    AssistChip(
+                        onClick = viewModel::applyAutoSuggestion,
+                        label = { Text("Use ${s.category} · ${s.paymentMethod}") },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        shape = CircleShape
+                    )
+                }
+
                 // Collapsible Paisa + Fold Metadata (Tags, Person, Asset, Refundable)
                 Surface(
                     shape = RoundedCornerShape(18.dp),

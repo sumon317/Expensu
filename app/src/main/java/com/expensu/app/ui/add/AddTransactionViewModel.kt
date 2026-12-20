@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -53,8 +54,12 @@ data class AddTransactionUiState(
     val isLoading: Boolean = false,
     val targetMissing: Boolean = false,
     val amountError: String? = null,
-    val message: String? = null
+    val message: String? = null,
+    val autoSuggestion: AutoSuggestion? = null
 )
+
+/** Category/payment hint learned from a similar past transaction. */
+data class AutoSuggestion(val category: String, val paymentMethod: String)
 
 @HiltViewModel
 class AddTransactionViewModel @Inject constructor(
@@ -67,6 +72,7 @@ class AddTransactionViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val editingId: Long? = readTransactionId(savedStateHandle)
+    private var historyCache: List<TransactionEntity> = emptyList()
 
     private val _uiState = MutableStateFlow(
         AddTransactionUiState(
@@ -90,6 +96,9 @@ class AddTransactionViewModel @Inject constructor(
     val saved: StateFlow<Boolean> = _saved.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            historyCache = transactions.observeAll().first()
+        }
         viewModelScope.launch {
             settingsRepo.settingsFlow.collect { s ->
                 _uiState.update { it.copy(currencyCode = s.currencyCode, activeProfileId = s.activeProfileId) }
@@ -320,7 +329,25 @@ class AddTransactionViewModel @Inject constructor(
     }
 
     fun onNoteChange(note: String) {
-        _uiState.update { it.copy(note = note) }
+        _uiState.update { it.copy(note = note, autoSuggestion = suggestFor(note)) }
+    }
+
+    /** Applies the suggested category/payment method and clears the hint. */
+    fun applyAutoSuggestion() {
+        val s = _uiState.value.autoSuggestion ?: return
+        _uiState.update {
+            it.copy(category = s.category, paymentMethod = s.paymentMethod, autoSuggestion = null)
+        }
+    }
+
+    private fun suggestFor(note: String): AutoSuggestion? {
+        val q = note.trim().lowercase()
+        if (q.length < 3) return null
+        return historyCache
+            .asSequence()
+            .filter { it.type == "expense" && it.note.isNotBlank() && it.note.lowercase().contains(q) }
+            .maxByOrNull { it.date }
+            ?.let { AutoSuggestion(it.category, it.paymentMethod) }
     }
 
     fun onPlaceChange(place: String) {
