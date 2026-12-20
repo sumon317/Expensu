@@ -8,6 +8,7 @@ import com.expensu.app.data.repository.SettingsRepository
 import com.expensu.app.data.repository.WealthRepository
 import com.expensu.app.util.MarketDataClient
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -56,6 +57,7 @@ class InvestmentDetailViewModel @Inject constructor(
 
     private val historyCache = mutableMapOf<String, List<Pair<Long, Double>>>()
     private var historyJob: kotlinx.coroutines.Job? = null
+    private var liveJob: kotlinx.coroutines.Job? = null
 
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing
@@ -98,24 +100,47 @@ class InvestmentDetailViewModel @Inject constructor(
         val inv = investment.value ?: return
         viewModelScope.launch {
             _refreshing.value = true
-            val client = MarketDataClient()
-            val quote = if (inv.ticker.isNotBlank()) {
-                runCatching { client.fetchYahooQuote(inv.ticker) }.getOrNull()
-            } else null
-            if (quote != null && inv.units > 0.0) {
-                wealthRepo.upsertInvestment(
-                    inv.copy(
-                        currentValue = quote.price * inv.units,
-                        dayPnl = quote.previousClose?.let { (quote.price - it) * inv.units },
-                        dayChangePct = quote.changePct,
-                        updatedAt = System.currentTimeMillis()
-                    )
-                )
-                _message.value = "Price updated"
-            } else {
-                _message.value = if (inv.ticker.isBlank()) "Add a ticker to refresh prices" else "Could not fetch the quote"
-            }
+            fetchAndStore(inv, announce = true)
             _refreshing.value = false
+        }
+    }
+
+    /** Polls the quote while the screen is visible, like a trading app's live ticker. */
+    fun startLiveUpdates() {
+        if (liveJob != null) return
+        liveJob = viewModelScope.launch {
+            while (true) {
+                val inv = investment.value
+                if (inv != null && inv.ticker.isNotBlank()) {
+                    runCatching { fetchAndStore(inv, announce = false) }
+                    if (_selectedRange.value.label == "Today") loadHistory()
+                }
+                delay(LIVE_INTERVAL_MS)
+            }
+        }
+    }
+
+    fun stopLiveUpdates() {
+        liveJob?.cancel()
+        liveJob = null
+    }
+
+    private suspend fun fetchAndStore(inv: InvestmentEntity, announce: Boolean) {
+        val quote = if (inv.ticker.isNotBlank()) {
+            runCatching { MarketDataClient().fetchYahooQuote(inv.ticker) }.getOrNull()
+        } else null
+        if (quote != null && inv.units > 0.0) {
+            wealthRepo.upsertInvestment(
+                inv.copy(
+                    currentValue = quote.price * inv.units,
+                    dayPnl = quote.previousClose?.let { (quote.price - it) * inv.units },
+                    dayChangePct = quote.changePct,
+                    updatedAt = System.currentTimeMillis()
+                )
+            )
+            if (announce) _message.value = "Price updated"
+        } else if (announce) {
+            _message.value = if (inv.ticker.isBlank()) "Add a ticker to refresh prices" else "Could not fetch the quote"
         }
     }
 
@@ -134,5 +159,9 @@ class InvestmentDetailViewModel @Inject constructor(
 
     fun dismissMessage() {
         _message.value = null
+    }
+
+    private companion object {
+        const val LIVE_INTERVAL_MS = 20_000L
     }
 }

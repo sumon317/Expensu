@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,6 +81,11 @@ fun InvestmentDetailScreen(
     val message by viewModel.message.collectAsStateWithLifecycle()
     var showEdit by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
+
+    DisposableEffect(Unit) {
+        viewModel.startLiveUpdates()
+        onDispose { viewModel.stopLiveUpdates() }
+    }
 
     LaunchedEffect(message) {
         message?.let {
@@ -192,6 +198,24 @@ fun InvestmentDetailScreen(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (item.ticker.isNotBlank()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = incomeColor(),
+                                    modifier = Modifier.size(6.dp)
+                                ) {}
+                                Text(
+                                    text = "LIVE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = incomeColor()
+                                )
+                            }
+                        }
                     }
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
